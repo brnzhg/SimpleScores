@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">SimpleScores</string>
+    <color name="icon_background">#24435C</color>
+    <style name="Theme.SimpleScores" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>

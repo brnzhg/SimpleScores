@@ -1,0 +1,106 @@
+package io.github.brnzhg.simplescores
+
+import io.github.brnzhg.simplescores.data.*
+import io.github.brnzhg.simplescores.pdf.detectContent
+import io.github.brnzhg.simplescores.reader.*
+import org.junit.Assert.*
+import org.junit.Test
+
+class CoreTest {
+    private val range = PageRange(2, 6)
+    private fun pages(paging: Paging, turn: Paging.(ReaderPosition) -> ReaderPosition, from: ReaderPosition) =
+        generateSequence(from) { p -> paging.turn(p).takeIf { it != p } }.toList()
+
+    @Test fun `single pages stop at both ends of the range`() {
+        val p = Paging(range, twoPages = false, halfTurns = false)
+        assertEquals(listOf(2, 3, 4, 5, 6), pages(p, Paging::next, ReaderPosition(2)).map { it.page })
+        assertEquals(listOf(6, 5, 4, 3, 2), pages(p, Paging::previous, ReaderPosition(6)).map { it.page })
+    }
+
+    @Test fun `half turns go back exactly the way they came`() {
+        val p = Paging(range, twoPages = false, halfTurns = true)
+        val forward = pages(p, Paging::next, ReaderPosition(2))
+        assertEquals(9, forward.size)
+        assertEquals(ReaderPosition(2, half = true), forward[1])
+        assertEquals(ReaderPosition(6), forward.last())
+        assertEquals(forward.reversed(), pages(p, Paging::previous, forward.last()))
+    }
+
+    @Test fun `two pages show every page`() {
+        assertEquals(listOf(2, 4, 6), pages(Paging(range, true, false), Paging::next, ReaderPosition(2)).map { it.page })
+        assertEquals(listOf(2, 3, 4, 5), pages(Paging(range, true, true), Paging::next, ReaderPosition(2)).map { it.page })
+        val even = Paging(PageRange(0, 3), true, false)
+        assertEquals(listOf(0, 2), pages(even, Paging::next, ReaderPosition(0)).map { it.page })
+    }
+
+    @Test fun `normalize drops a half turn that no longer applies`() {
+        assertEquals(ReaderPosition(6), Paging(range, false, true).normalize(ReaderPosition(9, true)))
+        assertEquals(ReaderPosition(3), Paging(range, true, true).normalize(ReaderPosition(3, true)))
+        assertEquals(ReaderPosition(3, true), Paging(range, false, true).normalize(ReaderPosition(3, true)))
+    }
+
+    private val a4 = Box(0f, 0f, 1f, 1.414f)
+
+    @Test fun `layout keeps page shape and maps coordinates both ways`() {
+        val crop = Box(0.1f, 0.2f, 0.9f, 1.2f)
+        val slot = layoutPages(1600f, 2400f, ReaderPosition(2), Paging(range, false, false)) { crop }.single()
+        assertEquals(crop.width / crop.height, slot.dest.width / slot.dest.height, 1e-4f)
+        assertTrue(slot.dest.left >= 0 && slot.dest.right <= 1600.01f && slot.dest.bottom <= 2400.01f)
+        assertEquals(0.37f, slot.pageX(slot.viewX(0.37f)), 1e-4f)
+        assertEquals(0.81f, slot.pageY(slot.viewY(0.81f)), 1e-4f)
+    }
+
+    @Test fun `a half turn shows the next page on top of the current one`() {
+        val slots = layoutPages(1600f, 2400f, ReaderPosition(3, true), Paging(range, false, true)) { a4 }
+        assertEquals(4, slots.single { it.clip.contains(800f, 100f) }.page)
+        assertEquals(3, slots.single { it.clip.contains(800f, 2300f) }.page)
+    }
+
+    @Test fun `two pages meet in the middle and a last odd page is alone`() {
+        val p = Paging(range, true, false)
+        val (l, r) = layoutPages(2400f, 1600f, ReaderPosition(2), p) { a4 }
+        assertEquals(l.dest.right, r.dest.left, 0.01f)
+        assertEquals(listOf(6), layoutPages(2400f, 1600f, ReaderPosition(6), p) { a4 }.map { it.page })
+    }
+
+    private fun stroke(id: String, vararg xy: Float) =
+        InkStroke(id, InkTool.Pen, "#d32f2f", 0.004f, xy.toList().chunked(2).flatMapIndexed { i, (x, y) -> listOf(x, y, 0.5f, i * 8f) })
+
+    @Test fun `undo and redo`() {
+        val a = stroke("a", 0.1f, 0.1f, 0.2f, 0.1f)
+        val b = stroke("b", 0.1f, 0.5f, 0.2f, 0.5f)
+        val drawn = MarkingsHistory().add(3, a).add(3, b)
+        assertEquals(listOf(a), drawn.undo().pages[3])
+        assertEquals(drawn.pages, drawn.undo().undo().redo().redo().pages)
+        assertFalse(drawn.undo().add(3, b).canRedo)
+        assertTrue(drawn.undo().undo().pages.isEmpty())
+    }
+
+    @Test fun `erasing hits a line between its points, and one gesture is one undo`() {
+        val a = stroke("a", 0.1f, 0.1f, 0.9f, 0.1f)
+        val b = stroke("b", 0.1f, 0.5f, 0.9f, 0.5f)
+        val drawn = MarkingsHistory().add(0, a).add(0, b)
+        assertSame(drawn, drawn.erase(0, 0.5f, 0.3f, 0.01f, "g"))
+        val erased = drawn.erase(0, 0.5f, 0.105f, 0.01f, "g").erase(0, 0.5f, 0.5f, 0.01f, "g")
+        assertTrue(erased.pages.isEmpty())
+        assertEquals(drawn.pages, erased.undo().pages)
+    }
+
+    @Test fun `margins are found despite specks`() {
+        val w = 100; val h = 140
+        val px = IntArray(w * h) { -1 }
+        for (y in 20 until 120) for (x in 10 until 90) if (y % 5 == 0) px[y * w + x] = 0xff000000.toInt()
+        px[2 * w + 1] = 0xff000000.toInt()
+        val box = detectContent(px, w, h)
+        assertEquals(0.085f, box.left, 1e-4f)
+        assertEquals(0.915f, box.right, 1e-4f)
+        assertEquals(0.185f, box.top, 1e-4f)
+        assertEquals(Box(0f, 0f, 1f, 1.4f), detectContent(IntArray(w * h) { -1 }, w, h))
+    }
+
+    @Test fun `titles and tags are tidied`() {
+        assertEquals("Bach Partita No.2", Library.titleFromFileName("Bach_Partita__No.2.PDF"))
+        assertEquals("Untitled", Library.titleFromFileName(".pdf"))
+        assertEquals(listOf("Bach", "solo"), Library.parseTags(" Bach, solo,, bach "))
+    }
+}
