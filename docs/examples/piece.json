@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "id": "3f0c2a52-7a0e-4c39-9f56-0f6d6c9f1a01",
+  "title": "Scale System",
+  "composer": "Carl Flesch",
+  "tags": ["scales", "daily"],
+  "pdf": { "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08", "pageCount": 120 },
+  "pages": { "first": 4, "last": 60 },
+  "cropMargins": true,
+  "bookmarks": [
+    { "id": "b1", "page": 5, "title": "C major", "sub": false },
+    { "id": "b2", "page": 6, "title": "Thirds", "sub": true }
+  ],
+  "createdAt": 1798406253163,
+  "updatedAt": 1798406622710,
+  "deletedAt": 1798406700000,
+  "purged": false
+}

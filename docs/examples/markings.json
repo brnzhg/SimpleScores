@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "id": "3f0c2a52-7a0e-4c39-9f56-0f6d6c9f1a02",
+  "pieceId": "3f0c2a52-7a0e-4c39-9f56-0f6d6c9f1a01",
+  "name": "Lesson",
+  "createdAt": 1798406253163,
+  "updatedAt": 1798406622710,
+  "deletedAt": 1798406700000,
+  "pages": {
+    "5": [
+      { "id": "s1", "tool": "pen", "color": "#d32f2f", "width": 0.0036, "points": [0.125, 0.25, 0.5, 0, 0.25, 0.375, 1, 8] },
+      { "id": "s2", "tool": "highlighter", "color": "#ffeb3b", "width": 0.022, "points": [0.5, 0.5, 0.5, 0] }
+    ]
+  }
+}

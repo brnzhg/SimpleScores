@@ -3,7 +3,10 @@
 A sheet music reader for Android tablets: read, turn pages with a pedal, and write on the score with a pen.
 
 - `android/`: the tablet app (Kotlin, Compose)
-- `docs/format.md`: the file format, to be shared with the planned web app
+- `web/`: a small web app for adding and organizing scores from a computer (TypeScript, Effect, React)
+- `docs/format.md`: the file format and sync rules both share
+
+Both keep the library in the user's own Google Drive. There is no server.
 
 ## Building
 
@@ -16,3 +19,18 @@ cd android
 ```
 
 To start an emulator: `emulator -avd <name> -gpu host`. (Software graphics can crash it at startup.)
+
+The web app needs Node 22 or newer.
+
+```sh
+cd web
+npm install
+npm run dev                             # http://localhost:5173, using your real Drive
+npm test                                # unit tests
+npm run build                           # a static site in web/dist
+npm run test:browser -- some-score.pdf  # drives the build in Chrome, with a stand-in for Drive
+```
+
+## Google sign-in
+
+Sync needs a Google Cloud project with the Drive API on and two OAuth clients. For the tablet app, one of type Android with the package name and the signing key's SHA-1. For the web app, one of type Web application listing the site's address as an allowed origin; its ID goes in `web/src/auth.ts`. Client IDs are public, and neither app uses a client secret.
