@@ -139,10 +139,12 @@ export function App() {
       <main className="welcome">
         <img src="./icon.svg" alt="" width={72} height={72} />
         <h1>SimpleScores</h1>
-        <p>Add and organize the sheet music on your tablet from your computer.</p>
+        <p>A simple sheet music reader for Android tablets. Read your PDF scores, turn pages with a pedal, and write on them with a pen.</p>
+        <p>On this page you can add and organize that same library from your computer.</p>
         <button className="primary" onClick={connect}>Connect Google Drive</button>
-        <p className="quiet">Your library stays in your own Drive. SimpleScores can only see the files it put there, and this page sends nothing anywhere else.</p>
         {notice && <p role="alert" className="notice">{notice}</p>}
+        <p className="quiet">SimpleScores keeps your library in your own Google Drive, so that it's backed up and the same on every device. It can only see its own files there, and your music is never sent to anyone else.</p>
+        <footer><a href="./privacy.html">Privacy policy</a><a href="https://github.com/brnzhg/SimpleScores">Source code</a></footer>
       </main>
     )
   }

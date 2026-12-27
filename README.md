@@ -8,6 +8,8 @@ A sheet music reader for Android tablets: read, turn pages with a pedal, and wri
 
 Both keep the library in the user's own Google Drive. There is no server.
 
+The web app is at <https://brnzhg.github.io/SimpleScores/>. GitHub Actions tests and publishes it on every push to `main` that changes it.
+
 ## Building
 
 Needs a JDK (17 or newer) and the Android SDK, with its path in `ANDROID_HOME` or `android/local.properties`.

@@ -61,6 +61,12 @@ try {
 
   await page.clock.install()
   await page.goto("http://localhost:4179")
+  await page.getByRole("link", { name: "Privacy policy" }).click()
+  await page.getByRole("heading", { name: "Privacy policy" }).waitFor()
+  await shot("privacy")
+  await page.goBack()
+  await page.getByRole("button", { name: "Connect Google Drive" }).waitFor()
+  await shot("welcome")
   await page.getByRole("button", { name: "Connect Google Drive" }).click()
   await page.getByText("Your library is empty").waitFor()
 

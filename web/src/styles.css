@@ -25,7 +25,9 @@ h1, h2 { line-height: 1.2; }
 .quiet { color: var(--quiet); font-weight: normal; }
 .danger { color: var(--danger); }
 
-.welcome { max-width: 30rem; margin: 14vh auto 0; padding: 0 24px; text-align: center; }
+.welcome { max-width: 30rem; margin: 10vh auto 0; padding: 0 24px; text-align: center; }
+.welcome footer { display: flex; gap: 24px; justify-content: center; margin: 32px 0; font-size: 15px; }
+.welcome a { color: var(--accent); }
 .welcome h1 { margin: 12px 0 0; }
 .notice { background: light-dark(#fff1d6, #41341a); border-radius: 8px; padding: 10px 14px; }
 .notice.bar { display: flex; gap: 16px; align-items: center; justify-content: space-between; border-radius: 0; }
