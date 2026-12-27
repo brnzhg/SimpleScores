@@ -10,7 +10,19 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.isSystemInDarkTheme
 import android.os.Build
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.activity.compose.LocalActivity
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 
 @Composable
 fun AppTheme(content: @Composable () -> Unit) {
@@ -46,12 +58,25 @@ fun KeyHandler(handler: (KeyEvent) -> Boolean) {
     }
 }
 
+/** Without this, a dialog over the full-screen reader brings the system bars back. */
+@Composable
+private fun StayFullScreen() {
+    val dialog = (LocalView.current.parent as? DialogWindowProvider)?.window ?: return
+    val activity = LocalActivity.current?.window ?: return
+    LaunchedEffect(dialog) {
+        val bars = WindowInsetsCompat.Type.systemBars()
+        val fullScreen = ViewCompat.getRootWindowInsets(activity.decorView)?.isVisible(WindowInsetsCompat.Type.statusBars()) == false
+        if (fullScreen) WindowCompat.getInsetsController(dialog, dialog.decorView).hide(bars)
+    }
+}
+
 /** For dialogs with text fields. With safeDrawingPadding(), keeps their buttons clear of the keyboard. */
 val AboveKeyboard = DialogProperties(decorFitsSystemWindows = false)
 
 @Composable
 fun TextDialog(title: String, label: String, initial: String, confirm: String, onClose: () -> Unit, onConfirm: (String) -> Unit) {
-    var text by remember { mutableStateOf(initial) }
+    // Selected, so that typing replaces it.
+    var text by remember { mutableStateOf(TextFieldValue(initial, TextRange(0, initial.length))) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     AlertDialog(
@@ -59,8 +84,10 @@ fun TextDialog(title: String, label: String, initial: String, confirm: String, o
         modifier = Modifier.safeDrawingPadding(),
         properties = AboveKeyboard,
         title = { Text(title) },
-        text = { OutlinedTextField(text, { text = it }, Modifier.focusRequester(focus), label = { Text(label) }, singleLine = true) },
-        confirmButton = { TextButton({ onClose(); onConfirm(text.trim()) }, enabled = text.isNotBlank()) { Text(confirm) } },
+        text = { StayFullScreen(); OutlinedTextField(text, { text = it }, Modifier.focusRequester(focus), label = { Text(label) }, singleLine = true,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions { if (text.text.isNotBlank()) { onClose(); onConfirm(text.text.trim()) } }) },
+        confirmButton = { TextButton({ onClose(); onConfirm(text.text.trim()) }, enabled = text.text.isNotBlank()) { Text(confirm) } },
         dismissButton = { TextButton(onClose) { Text("Cancel") } },
     )
 }
@@ -70,7 +97,7 @@ fun ConfirmDialog(title: String, message: String, confirm: String, onClose: () -
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text(title) },
-        text = { Text(message) },
+        text = { StayFullScreen(); Text(message) },
         confirmButton = { TextButton({ onClose(); onConfirm() }) { Text(confirm) } },
         dismissButton = { TextButton(onClose) { Text("Cancel") } },
     )

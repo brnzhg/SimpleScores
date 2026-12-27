@@ -69,6 +69,16 @@ class LibraryStore(private val root: File) {
         pdfFile(sha256).delete()
     }
 
+    // Used by sync, which copies whole files by path
+
+    /** Paths of every piece and markings file. */
+    fun jsonPaths(): List<String> = pieces.walkTopDown().filter { it.isFile && it.extension == "json" }
+        .map { it.relativeTo(root).invariantSeparatorsPath }.toList()
+
+    fun read(path: String): ByteArray? = File(root, path).takeIf { it.isFile }?.readBytes()
+
+    fun write(path: String, bytes: ByteArray) = writeAtomically(File(root, path), bytes)
+
     private fun pieceDir(id: String) = File(pieces, id)
     private fun markingsDir(pieceId: String) = File(pieceDir(pieceId), "markings")
 
@@ -83,13 +93,15 @@ class LibraryStore(private val root: File) {
         return Loaded(items, unreadable)
     }
 
-    private fun writeAtomically(target: File, text: String) {
+    private fun writeAtomically(target: File, text: String) = writeAtomically(target, text.toByteArray())
+
+    private fun writeAtomically(target: File, bytes: ByteArray) {
         val dir = target.parentFile!!
         dir.mkdirs()
         val temp = File.createTempFile(target.name, ".tmp", dir)
         try {
             temp.outputStream().use {
-                it.write(text.toByteArray())
+                it.write(bytes)
                 it.fd.sync()
             }
             move(temp, target)

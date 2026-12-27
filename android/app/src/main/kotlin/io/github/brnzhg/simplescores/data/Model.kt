@@ -22,6 +22,7 @@ data class Piece(
     /** Part of the PDF this piece covers; null means all of it. */
     val pages: PageRange? = null,
     val cropMargins: Boolean = false,
+    val bookmarks: List<Bookmark> = emptyList(),
     val createdAt: Long,
     val updatedAt: Long,
     /** Set while the piece is in the trash. */
@@ -34,6 +35,17 @@ data class Piece(
 
 @Serializable
 data class PdfRef(val sha256: String, val pageCount: Int)
+
+/** A movement, exercise or other place to jump to. */
+@Serializable
+data class Bookmark(
+    val id: String,
+    /** Zero-based page index in the PDF. */
+    val page: Int,
+    val title: String,
+    /** Belongs under the nearest earlier bookmark that isn't a sub-item. */
+    val sub: Boolean = false,
+)
 
 /** Zero-based and inclusive. */
 @Serializable

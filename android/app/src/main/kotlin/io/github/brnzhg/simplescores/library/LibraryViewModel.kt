@@ -37,7 +37,7 @@ class LibraryViewModel(private val app: App) : ViewModel() {
     fun filter(pieces: List<Piece>): List<Piece> {
         val words = query.trim().lowercase().split(' ').filter { it.isNotEmpty() }
         return pieces.filter { p ->
-            val text = (listOf(p.title, p.composer) + p.tags).joinToString(" ").lowercase()
+            val text = (listOf(p.title, p.composer) + p.tags + p.bookmarks.map { it.title }).joinToString(" ").lowercase()
             p.tags.containsAll(selectedTags) && words.all { it in text }
         }
     }

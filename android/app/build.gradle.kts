@@ -40,6 +40,9 @@ dependencies {
     implementation(libs.motion.prediction)
     implementation(libs.serialization.json)
     implementation(libs.coroutines.android)
+    implementation(libs.play.auth)
+    implementation(libs.work.runtime)
+    implementation(libs.okhttp)
 
     testImplementation(libs.junit)
 }

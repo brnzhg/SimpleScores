@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <!-- Android's own backup is limited to 25 MB per app, too small for a score library. -->
     <application
         android:name=".App"

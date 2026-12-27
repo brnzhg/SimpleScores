@@ -1,5 +1,6 @@
 package io.github.brnzhg.simplescores.reader
 
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -10,11 +11,15 @@ import androidx.ink.strokes.Stroke
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.brnzhg.simplescores.App
+import io.github.brnzhg.simplescores.data.Bookmark
 import io.github.brnzhg.simplescores.data.InkStroke
 import io.github.brnzhg.simplescores.data.InkTool
+import io.github.brnzhg.simplescores.data.Library
 import io.github.brnzhg.simplescores.data.MarkingSet
 import io.github.brnzhg.simplescores.data.Piece
 import io.github.brnzhg.simplescores.data.Settings
+import io.github.brnzhg.simplescores.data.current
+import io.github.brnzhg.simplescores.data.inOrder
 import io.github.brnzhg.simplescores.pdf.PdfDocument
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
@@ -29,6 +34,7 @@ class ReaderViewModel(private val app: App, private val pieceId: String) : ViewM
     var error by mutableStateOf<String?>(null); private set
     var position by mutableStateOf(ReaderPosition(0)); private set
     var controlsVisible by mutableStateOf(false)
+    var bookmarksOpen by mutableStateOf(false)
 
     var markingSets by mutableStateOf<List<MarkingSet>>(emptyList()); private set
     /** Null until the first mark is made on a piece that has no sets. */
@@ -66,9 +72,11 @@ class ReaderViewModel(private val app: App, private val pieceId: String) : ViewM
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                error = "This score couldn't be opened. Its PDF may be missing or damaged."
+                error = if (app.sync.status.value.enabled) "This score hasn't finished downloading yet. Try again in a moment."
+                    else "This score couldn't be opened. Its PDF may be missing or damaged."
                 return@launch
             }
+            launch { app.library.replacedMarkings.collect { if (pieceId in it) reloadMarkings() } }
             app.library.state.collect { state ->
                 state.all.firstOrNull { it.id == pieceId }?.let {
                     if (it != piece) {
@@ -110,7 +118,9 @@ class ReaderViewModel(private val app: App, private val pieceId: String) : ViewM
     override fun onNext() = moveTo { next(it) }
     override fun onPrevious() = moveTo { previous(it) }
     fun goToPage(page: Int) = moveTo { ReaderPosition(page) }
-    override fun onToggleControls() { controlsVisible = !controlsVisible }
+    override fun onToggleControls() {
+        if (bookmarksOpen) bookmarksOpen = false else controlsVisible = !controlsVisible
+    }
 
     private fun moveTo(turn: Paging.(ReaderPosition) -> ReaderPosition) {
         val piece = piece ?: return
@@ -148,6 +158,29 @@ class ReaderViewModel(private val app: App, private val pieceId: String) : ViewM
         app.scope.launch { app.library.update(pieceId, change) }
     }
 
+    // Bookmarks
+
+    /** In reading order, without any outside the piece's page range. */
+    val bookmarks: List<Bookmark> by derivedStateOf {
+        piece?.let { p -> p.bookmarks.filter { it.page in p.range.first..p.range.last }.inOrder() }.orEmpty()
+    }
+
+    fun openBookmark(bookmark: Bookmark) {
+        bookmarksOpen = false
+        goToPage(bookmark.page)
+    }
+
+    fun addBookmark(page: Int, title: String) {
+        // Usually another of the same kind as the one before it.
+        val sub = bookmarks.current(page)?.sub ?: false
+        changePiece { it.copy(bookmarks = it.bookmarks + Bookmark(Library.newId(), page, title, sub)) }
+    }
+
+    fun changeBookmark(id: String, change: (Bookmark) -> Bookmark) =
+        changePiece { p -> p.copy(bookmarks = p.bookmarks.map { if (it.id == id) change(it) else it }) }
+
+    fun deleteBookmark(id: String) = changePiece { p -> p.copy(bookmarks = p.bookmarks.filterNot { it.id == id }) }
+
     // Markings
 
     /** Built once per stroke; strokes never change after they are drawn. */
@@ -174,9 +207,13 @@ class ReaderViewModel(private val app: App, private val pieceId: String) : ViewM
         save(set)
     }
 
-    fun renameSet(name: String) = currentSet()?.let { save(it.copy(name = name)) }
+    fun renameSet(name: String) {
+        flush()
+        currentSet()?.let { save(it.copy(name = name)) }
+    }
 
     fun deleteSet() {
+        flush()
         val set = currentSet() ?: return
         save(set.copy(deletedAt = System.currentTimeMillis()))
         markingSets = markingSets - markingSets.first { it.id == set.id }
@@ -202,6 +239,7 @@ class ReaderViewModel(private val app: App, private val pieceId: String) : ViewM
             app.settings.savePlace(pieceId, position.page, set.id)
         }
         history = new
+        if (unsaved == null) currentSetId?.let(app.library::hold)
         unsaved = currentSet()
         saveJob?.cancel()
         saveJob = viewModelScope.launch {
@@ -212,13 +250,26 @@ class ReaderViewModel(private val app: App, private val pieceId: String) : ViewM
 
     /** Saves now. Called when the app goes to the background too, as it may not come back. */
     fun flush() {
-        unsaved?.let(::save)
+        val set = unsaved ?: return
+        unsaved = null
+        save(set, held = true)
     }
 
-    private fun save(set: MarkingSet) {
-        unsaved = null
+    /** Picks up what another device changed. The set being drawn on is never replaced underneath. */
+    private suspend fun reloadMarkings() {
+        val fresh = app.library.markings(pieceId)
+        val editing = unsaved
+        markingSets = if (editing == null) fresh else fresh.filterNot { it.id == editing.id } + editing
+        val shown = markingSets.firstOrNull { it.id == currentSetId }
+        if (shown == null) show(markingSets.firstOrNull()) else if (editing == null && shown.pages != history.pages) show(shown)
+    }
+
+    private fun save(set: MarkingSet, held: Boolean = false) {
         markingSets = markingSets.map { if (it.id == set.id) set else it }
-        app.scope.launch { app.library.saveMarkings(set) }
+        app.scope.launch {
+            app.library.saveMarkings(set)
+            if (held) app.library.release(set.id)
+        }
     }
 
     override fun onCleared() {

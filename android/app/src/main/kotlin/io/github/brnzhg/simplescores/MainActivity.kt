@@ -54,9 +54,19 @@ class MainActivity : ComponentActivity() {
         when (val current = screen) {
             LIBRARY -> LibraryScreen(app, library, { screen = it.id }, { screen = TRASH }, { screen = SETTINGS })
             TRASH -> TrashScreen(library, goHome)
-            SETTINGS -> SettingsScreen(app.settings, goHome)
+            SETTINGS -> SettingsScreen(app.settings, app.sync, goHome)
             else -> if (loaded) ReaderScreen(app, current, goHome)
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        app.sync.onForeground()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        app.sync.onBackground()
     }
 
     override fun onNewIntent(intent: Intent) {

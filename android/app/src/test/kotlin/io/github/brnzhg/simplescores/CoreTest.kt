@@ -3,6 +3,7 @@ package io.github.brnzhg.simplescores
 import io.github.brnzhg.simplescores.data.*
 import io.github.brnzhg.simplescores.pdf.detectContent
 import io.github.brnzhg.simplescores.reader.*
+import kotlinx.serialization.json.*
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -102,5 +103,48 @@ class CoreTest {
         assertEquals("Bach Partita No.2", Library.titleFromFileName("Bach_Partita__No.2.PDF"))
         assertEquals("Untitled", Library.titleFromFileName(".pdf"))
         assertEquals(listOf("Bach", "solo"), Library.parseTags(" Bach, solo,, bach "))
+    }
+
+    private fun mark(page: Int, title: String, sub: Boolean = false) = Bookmark("$page$title", page, title, sub)
+
+    @Test fun `bookmarks sort by page and find the current section`() {
+        val marks = listOf(mark(8, "Gigue"), mark(2, "Allemande"), mark(5, "Courante a"), mark(5, "Courante b")).inOrder()
+        assertEquals(listOf("Allemande", "Courante a", "Courante b", "Gigue"), marks.map { it.title })
+        assertNull(marks.current(1))
+        assertEquals("Allemande", marks.current(4)?.title)
+        assertEquals("Courante b", marks.current(5)?.title)
+    }
+
+    @Test fun `numbered bookmarks suggest the next name`() {
+        val marks = listOf(mark(1, "Exercise 9"), mark(3, "Coda"))
+        assertEquals("Exercise 10", marks.suggestTitle(2))
+        assertEquals("", marks.suggestTitle(3))
+        assertEquals("", marks.suggestTitle(0))
+        assertEquals("", (listOf(mark(1, "No. 1"), mark(5, "No. 2"))).suggestTitle(2))
+    }
+
+    @Test fun `filtering keeps the heading above a match`() {
+        val marks = listOf(mark(1, "C"), mark(1, "Major", true), mark(2, "Minor", true), mark(3, "G"), mark(3, "Major", true))
+        assertEquals(listOf("C", "Minor"), marks.matching("minor").map { it.title })
+        assertEquals(listOf("G", "Major"), marks.matching("g major").map { it.title })
+        assertEquals(marks, marks.matching(" "))
+    }
+
+    /** The web app is tested against the same files. */
+    @Test fun `reads and writes the shared examples unchanged`() {
+        fun <T> check(name: String, type: kotlinx.serialization.KSerializer<T>) {
+            val text = java.io.File("../../docs/examples/$name").readText()
+            val written = FormatJson.encodeToString(type, FormatJson.decodeFromString(type, text))
+            assertEquals(numbers(FormatJson.parseToJsonElement(text)), numbers(FormatJson.parseToJsonElement(written)))
+        }
+        check("piece.json", Piece.serializer())
+        check("markings.json", MarkingSet.serializer())
+    }
+
+    /** So that 8 and 8.0 compare equal, as they do in JSON. */
+    private fun numbers(e: JsonElement): Any? = when (e) {
+        is JsonObject -> e.mapValues { numbers(it.value) }
+        is JsonArray -> e.map(::numbers)
+        is JsonPrimitive -> if (e.isString) e.content else e.content.toDoubleOrNull() ?: e.content
     }
 }

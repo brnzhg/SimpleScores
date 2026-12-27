@@ -3,11 +3,16 @@ package io.github.brnzhg.simplescores.data
 import java.io.File
 import java.io.InputStream
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 
@@ -16,6 +21,8 @@ data class LibraryState(
     /** Every known piece, including trashed ones but not purged ones. */
     val all: List<Piece> = emptyList(),
     val unreadableFiles: Int = 0,
+    /** Goes up when PDFs arrive from sync, so that missing thumbnails are tried again. */
+    val pdfArrivals: Int = 0,
 ) {
     val active: List<Piece> get() = all.filter { it.deletedAt == null }.sortedWith(byTitle)
     val trashed: List<Piece> get() = all.filter { it.deletedAt != null }.sortedByDescending { it.deletedAt }
@@ -41,7 +48,31 @@ class Library(
 
     suspend fun load() = serially {
         val loaded = store.loadPieces()
-        _state.value = LibraryState(true, loaded.items.filterNot { it.purged }, loaded.unreadable.size)
+        _state.value = _state.value.copy(loaded = true, all = loaded.items.filterNot { it.purged }, unreadableFiles = loaded.unreadable.size)
+    }
+
+    // Sync
+
+    private val _localChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    /** Fires when something is changed on this device. */
+    val localChanges: SharedFlow<Unit> = _localChanges.asSharedFlow()
+
+    private val _replaced = MutableSharedFlow<Set<String>>(extraBufferCapacity = 16, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    /** Ids of pieces whose markings sync has just replaced. */
+    val replacedMarkings: SharedFlow<Set<String>> = _replaced.asSharedFlow()
+
+    private val held = ConcurrentHashMap<String, Int>()
+    /** Keeps sync from replacing a marking set that has unsaved strokes, until a matching [release]. */
+    fun hold(setId: String) { held.merge(setId, 1, Int::plus) }
+    fun release(setId: String) { held.computeIfPresent(setId) { _, n -> (n - 1).takeIf { it > 0 } } }
+    fun isHeld(setId: String) = held.containsKey(setId)
+
+    suspend fun <T> withStore(block: (LibraryStore) -> T): T = serially { block(store) }
+
+    suspend fun onSynced(replacedMarkings: Set<String>, pdfsArrived: Boolean) {
+        load()
+        if (pdfsArrived) _state.value = _state.value.copy(pdfArrivals = _state.value.pdfArrivals + 1)
+        if (replacedMarkings.isNotEmpty()) _replaced.emit(replacedMarkings)
     }
 
     /** Adds a PDF as a new piece, or returns the active piece that already uses the same file. */
@@ -87,6 +118,7 @@ class Library(
         // An unreadable piece might still need the PDF.
         val unused = _state.value.unreadableFiles == 0 && _state.value.all.none { it.pdf.sha256 == piece.pdf.sha256 }
         if (unused) store.deletePdf(piece.pdf.sha256)
+        _localChanges.tryEmit(Unit)
     }
 
     fun pdfFile(piece: Piece): File = store.pdfFile(piece.pdf.sha256)
@@ -95,7 +127,10 @@ class Library(
         store.loadMarkings(pieceId).items.filter { it.deletedAt == null }.sortedBy { it.createdAt }
     }
 
-    suspend fun saveMarkings(set: MarkingSet) = serially { store.saveMarkings(set.copy(updatedAt = now())) }
+    suspend fun saveMarkings(set: MarkingSet) = serially {
+        store.saveMarkings(set.copy(updatedAt = now()))
+        _localChanges.tryEmit(Unit)
+    }
 
     fun newMarkingSet(pieceId: String, name: String): MarkingSet =
         now().let { MarkingSet(id = newId(), pieceId = pieceId, name = name, createdAt = it, updatedAt = it) }
@@ -103,6 +138,7 @@ class Library(
     private fun put(piece: Piece) {
         store.savePiece(piece)
         _state.value = _state.value.copy(all = _state.value.all.filterNot { it.id == piece.id } + piece)
+        _localChanges.tryEmit(Unit)
     }
 
     // NonCancellable: closing a screen mustn't leave a write half done.

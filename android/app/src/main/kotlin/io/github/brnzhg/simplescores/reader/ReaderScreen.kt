@@ -1,6 +1,7 @@
 package io.github.brnzhg.simplescores.reader
 
 import android.graphics.Matrix
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -59,7 +60,10 @@ fun ReaderScreen(app: App, pieceId: String, onBack: () -> Unit) {
     LaunchedEffect(size, settings) { vm.onViewChanged(size.width, size.height, settings) }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.flush() }
     ReadingWindow(barsVisible = vm.controlsVisible)
+    BackHandler(vm.bookmarksOpen) { vm.bookmarksOpen = false }
+    var typing by remember { mutableStateOf(false) }
     KeyHandler { event ->
+        if (typing) return@KeyHandler false
         val turn: () -> Unit = when (event.keyCode) {
             in settings.nextKeys -> vm::onNext
             in settings.previousKeys -> vm::onPrevious
@@ -89,6 +93,11 @@ fun ReaderScreen(app: App, pieceId: String, onBack: () -> Unit) {
         if (vm.controlsVisible) {
             BottomControls(vm, settings, { app.settings.update { s -> s.copy(drawWithFinger = !s.drawWithFinger) } }, Modifier.align(Alignment.BottomCenter))
         }
+        // The button stays in the same corner whether the toolbar, the panel or just the page is showing.
+        if (vm.piece != null && !vm.controlsVisible && !vm.bookmarksOpen) {
+            BookmarksButton(vm, Modifier.align(Alignment.TopEnd).padding(8.dp), overPage = true)
+        }
+        if (vm.bookmarksOpen) BookmarksPanel(vm, onTyping = { typing = it }, Modifier.align(Alignment.TopEnd))
     }
 }
 
@@ -158,6 +167,7 @@ private fun TopControls(vm: ReaderViewModel, onBack: () -> Unit, modifier: Modif
                 FilterChip(piece.cropMargins, vm::toggleCrop, { Text("Crop margins") })
                 Spacer(Modifier.width(8.dp))
                 MarkingSetMenu(vm)
+                BookmarksButton(vm, Modifier.padding(end = 4.dp), overPage = false)
             },
         )
     }

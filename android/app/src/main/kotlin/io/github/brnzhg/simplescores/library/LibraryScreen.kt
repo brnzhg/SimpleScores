@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.brnzhg.simplescores.App
+import io.github.brnzhg.simplescores.sync.SyncProblem
 import io.github.brnzhg.simplescores.data.Library
 import io.github.brnzhg.simplescores.data.PageRange
 import io.github.brnzhg.simplescores.data.Piece
@@ -70,6 +71,11 @@ fun LibraryScreen(app: App, vm: LibraryViewModel, onOpen: (Piece) -> Unit, onTra
                     items(state.tags) { FilterChip(it in vm.selectedTags, { vm.toggleTag(it) }, { Text(it) }) }
                 }
                 if (vm.importing) LinearProgressIndicator(Modifier.fillMaxWidth())
+                val sync by app.sync.status.collectAsStateWithLifecycle()
+                if (sync.enabled && sync.problem == SyncProblem.SignIn) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Google Drive needs you to sign in again to keep syncing.", Modifier.weight(1f))
+                    TextButton(onSettings) { Text("Fix in settings") }
+                }
             }
         },
         floatingActionButton = {
@@ -121,7 +127,8 @@ private fun PieceCard(app: App, vm: LibraryViewModel, piece: Piece, onOpen: (Pie
 
 @Composable
 private fun Thumbnail(app: App, piece: Piece, modifier: Modifier) {
-    val bitmap by produceState(app.thumbnails.cached(piece), piece.pdf.sha256, piece.range.first) { value = app.thumbnails.load(piece) }
+    val arrivals = app.library.state.collectAsStateWithLifecycle().value.pdfArrivals
+    val bitmap by produceState(app.thumbnails.cached(piece), piece.pdf.sha256, piece.range.first, arrivals) { value = app.thumbnails.load(piece) }
     Box(modifier.background(Color.White)) {
         bitmap?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), Alignment.TopCenter, ContentScale.Crop) }
     }
