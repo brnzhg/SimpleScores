@@ -59,6 +59,7 @@ try {
   const status = page.getByRole("status")
   const piece = () => JSON.parse(byKind("/piece.json")[0].content)
 
+  await page.clock.install()
   await page.goto("http://localhost:4179")
   await page.getByRole("button", { name: "Connect Google Drive" }).click()
   await page.getByText("Your library is empty").waitFor()
@@ -69,7 +70,10 @@ try {
   await dialog.waitFor()
   await dialog.getByLabel("Title").fill("Partita No. 2")
   await dialog.getByLabel("Composer").fill("Bach")
-  await dialog.getByLabel(/^Tags/).fill("solo, recital")
+  const tagBox = dialog.getByLabel("Add a tag")
+  await tagBox.fill("solo,")
+  await tagBox.fill("recital")
+  await tagBox.press("Enter")
   for (const [name, at] of [["Allemande 1", 1], [undefined, 3]]) {
     await dialog.getByRole("button", { name: "Add bookmark" }).click()
     if (name) await dialog.getByLabel("Bookmark name").last().fill(name)
@@ -102,7 +106,7 @@ try {
     ] },
   })))
   byKind("/piece.json")[0].content = Buffer.from(JSON.stringify({ ...saved, fromTheFuture: { keep: true } }))
-  await page.getByRole("button", { name: "Refresh" }).click()
+  await page.getByRole("button", { name: /Sync now/ }).click()
   await status.getByText("Refreshing").waitFor({ state: "detached" })
 
   // Viewing
@@ -126,9 +130,35 @@ try {
   await page.getByLabel("Search").fill("")
   await shot("library")
 
+  // Editing tags: suggestions, Enter, keyboard and mouse ordering, removing
+  await page.getByRole("button", { name: "Edit tags for Partita No. 2" }).click()
+  await dialog.getByRole("button", { name: "Remove solo" }).click()
+  await tagBox.pressSequentially("so")
+  await dialog.getByRole("option", { name: "solo", exact: true, selected: true }).waitFor()
+  await shot("tags")
+  await tagBox.press("Enter")
+  await tagBox.pressSequentially("Baroque")
+  await tagBox.press("Enter")
+  const tokens = () => dialog.locator(".token").evaluateAll((all) => all.map((t) => t.firstChild.textContent))
+  assert.deepEqual(await tokens(), ["recital", "solo", "Baroque"])
+  await dialog.getByRole("button", { name: "Remove Baroque" }).press("ArrowLeft")
+  assert.deepEqual(await tokens(), ["recital", "Baroque", "solo"])
+  await dialog.locator(".token", { hasText: "solo" }).dragTo(dialog.locator(".token", { hasText: "recital" }), { targetPosition: { x: 4, y: 10 } })
+  assert.deepEqual(await tokens(), ["solo", "recital", "Baroque"])
+  await tagBox.press("Enter")
+  await dialog.waitFor({ state: "detached" })
+  await page.getByRole("button", { name: "Baroque", exact: true }).waitFor()
+  assert.deepEqual(piece().tags, ["solo", "recital", "Baroque"])
+
+  // A change made on a tablet shows up by itself
+  byKind("/piece.json")[0].content = Buffer.from(JSON.stringify({ ...piece(), composer: "J. S. Bach", updatedAt: Date.now() }))
+  await page.clock.fastForward(16_000)
+  await page.getByText("J. S. Bach").waitFor()
+  await page.getByText("Synced just now").waitFor()
+
   // A session that runs out is picked up again
   expired = true
-  await page.getByRole("button", { name: "Refresh" }).click()
+  await page.getByRole("button", { name: /Sync now/ }).click()
   await page.getByRole("button", { name: "Reconnect" }).waitFor()
   expired = false
   await page.getByRole("button", { name: "Reconnect" }).click()

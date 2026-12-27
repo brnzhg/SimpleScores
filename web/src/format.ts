@@ -87,16 +87,6 @@ export function titleFromFileName(name: string): string {
   return name.replace(/\.pdf$/i, "").replaceAll("_", " ").replace(/\s+/g, " ").trim() || "Untitled"
 }
 
-export function parseTags(text: string): string[] {
-  const seen = new Set<string>()
-  return text.split(",").map((t) => t.trim()).filter((t) => {
-    const key = t.toLowerCase()
-    if (!t || seen.has(key)) return false
-    seen.add(key)
-    return true
-  })
-}
-
 /** Reading order. Several on one page keep the order they were added in. */
 export const inOrder = (bookmarks: ReadonlyArray<Bookmark>): Bookmark[] => bookmarks.toSorted((a, b) => a.page - b.page)
 

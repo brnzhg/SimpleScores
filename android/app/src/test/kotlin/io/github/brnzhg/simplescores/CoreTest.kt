@@ -4,6 +4,9 @@ import io.github.brnzhg.simplescores.data.*
 import io.github.brnzhg.simplescores.pdf.detectContent
 import io.github.brnzhg.simplescores.reader.*
 import kotlinx.serialization.json.*
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import io.github.brnzhg.simplescores.library.dropIndex
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -99,10 +102,41 @@ class CoreTest {
         assertEquals(Box(0f, 0f, 1f, 1.4f), detectContent(IntArray(w * h) { -1 }, w, h))
     }
 
-    @Test fun `titles and tags are tidied`() {
+    @Test fun `titles are tidied`() {
         assertEquals("Bach Partita No.2", Library.titleFromFileName("Bach_Partita__No.2.PDF"))
         assertEquals("Untitled", Library.titleFromFileName(".pdf"))
-        assertEquals(listOf("Bach", "solo"), Library.parseTags(" Bach, solo,, bach "))
+    }
+
+    @Test fun `typed tags are tidied, and take the spelling already in use`() {
+        assertEquals(listOf("Bach", "solo violin"), addTags(emptyList(), " Bach, solo   violin,, bach ", emptyList()))
+        assertEquals(listOf("duo", "Bach"), addTags(listOf("duo"), "bach, DUO", listOf("Bach")))
+    }
+
+    @Test fun `the first tag offered is the one Enter should add`() {
+        val known = listOf("violoncello", "solo violin", "solo", "Recital")
+        fun offers(text: String, chosen: List<String> = emptyList()) = tagOptions(text, known, chosen).map { if (it.isNew) "+${it.tag}" else it.tag }
+        assertEquals(known, offers(" "))
+        assertEquals(listOf("solo violin", "solo", "+sol"), offers("sol"))
+        assertEquals(listOf("solo", "solo violin"), offers("Solo"))
+        assertEquals(listOf("+cello", "violoncello"), offers("cello"))
+        assertEquals(listOf("solo violin"), offers("solo", listOf("solo")))
+        assertEquals(listOf("+duo"), offers("duo"))
+    }
+
+    @Test fun `tags are listed by use, ignoring case`() {
+        fun piece(vararg tags: String) = Piece(id = "p", title = "", pdf = PdfRef("", 1), tags = tags.toList(), createdAt = 0, updatedAt = 0)
+        assertEquals(listOf("solo", "bach", "Duo"), tagsByUse(listOf(piece("Solo", "bach"), piece("solo", "Duo"), piece("solo"))))
+    }
+
+    @Test fun `a dragged tag moves once past the middle of another`() {
+        val places = mapOf("a" to Rect(0f, 0f, 50f, 40f), "b" to Rect(60f, 0f, 160f, 40f), "c" to Rect(0f, 50f, 50f, 90f))
+        fun drop(tag: String, x: Float, y: Float) = dropIndex(listOf("a", "b", "c"), places, tag, Offset(x, y))
+        assertNull(drop("a", 100f, 20f))
+        assertEquals(1, drop("a", 120f, 20f))
+        assertNull(drop("b", 40f, 20f))
+        assertEquals(0, drop("b", 20f, 20f))
+        assertEquals(2, drop("a", 10f, 70f))
+        assertNull(drop("a", 300f, 300f))
     }
 
     private fun mark(page: Int, title: String, sub: Boolean = false) = Bookmark("$page$title", page, title, sub)

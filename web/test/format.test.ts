@@ -2,7 +2,8 @@ import { Schema } from "effect"
 import { describe, expect, it } from "vitest"
 import markings from "../../docs/examples/markings.json"
 import piece from "../../docs/examples/piece.json"
-import { inOrder, MarkingSet, matches, parsePath, parseTags, Piece, titleFromFileName } from "../src/format"
+import { inOrder, MarkingSet, matches, parsePath, Piece, titleFromFileName } from "../src/format"
+import { addTags, tagOptions, tagsByUse } from "../src/tags"
 
 describe("format", () => {
   it("reads and writes the shared examples unchanged", () => {
@@ -23,12 +24,26 @@ describe("format", () => {
     for (const bad of ["pieces/../piece.json", "pdfs/x.pdf", `x/pieces/${id}/piece.json`, ""]) expect(parsePath(bad)).toBeUndefined()
   })
 
-  it("tidies names, tags and bookmarks as the Android app does", () => {
+  it("tidies names and bookmarks as the Android app does", () => {
     expect(titleFromFileName("Bach_Partita__No.2.PDF")).toBe("Bach Partita No.2")
     expect(titleFromFileName(".pdf")).toBe("Untitled")
-    expect(parseTags(" Bach, solo,, bach ")).toEqual(["Bach", "solo"])
     const mark = (page: number, title: string) => ({ id: title, page, title, sub: false })
     expect(inOrder([mark(5, "b"), mark(2, "a"), mark(5, "c")]).map((b) => b.title)).toEqual(["a", "b", "c"])
+  })
+
+  it("tidies, spells and ranks tags as the Android app does", () => {
+    expect(addTags([], " Bach, solo   violin,, bach ", [])).toEqual(["Bach", "solo violin"])
+    expect(addTags(["duo"], "bach, DUO", ["Bach"])).toEqual(["duo", "Bach"])
+    const known = ["violoncello", "solo violin", "solo", "Recital"]
+    const offers = (text: string, chosen: string[] = []) => tagOptions(text, known, chosen).map((o) => (o.isNew ? `+${o.tag}` : o.tag))
+    expect(offers(" ")).toEqual(known)
+    expect(offers("sol")).toEqual(["solo violin", "solo", "+sol"])
+    expect(offers("Solo")).toEqual(["solo", "solo violin"])
+    expect(offers("cello")).toEqual(["+cello", "violoncello"])
+    expect(offers("solo", ["solo"])).toEqual(["solo violin"])
+    expect(offers("duo")).toEqual(["+duo"])
+    const tagged = (...tags: string[]) => ({ ...Schema.decodeUnknownSync(Piece)(piece), tags })
+    expect(tagsByUse([tagged("Solo", "bach"), tagged("solo", "Duo"), tagged("solo")])).toEqual(["solo", "bach", "Duo"])
   })
 
   it("searches bookmarks, and needs every tag", () => {

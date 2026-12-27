@@ -1,5 +1,5 @@
 import type { PDFDocumentProxy } from "pdfjs-dist"
-import { useEffect, useRef, useState } from "react"
+import { type ReactNode, useEffect, useRef, useState } from "react"
 import { inOrder, type MarkingSet, pageRange, type Piece, type Stroke } from "./format"
 import { drawStrokes } from "./ink"
 import { type Library, readMarkings, readPdf } from "./library"
@@ -7,9 +7,10 @@ import { openPdf } from "./pdf"
 import { run } from "./runtime"
 
 /** Shows a score with its markings. Drawing is left to the tablet. */
-export function Viewer({ library, piece, onBack, onError }: {
+export function Viewer({ library, piece, status, onBack, onError }: {
   library: Library
   piece: Piece
+  status: ReactNode
   onBack: () => void
   onError: (error: unknown) => void
 }) {
@@ -57,6 +58,7 @@ export function Viewer({ library, piece, onBack, onError }: {
             <option value="">None</option>
           </select></label>
         )}
+        {status}
       </header>
       <div className="body">
         {bookmarks.length > 0 && (

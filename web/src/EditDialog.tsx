@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from "react"
-import { type Bookmark, inOrder, pageRange, parseTags, type Piece } from "./format"
+import { type Bookmark, inOrder, pageRange, type Piece } from "./format"
+import { TagField } from "./TagField"
+import { useTagEditor } from "./tags"
 
 /** Page numbers are shown as the tablet shows them: counted from the start of the piece. */
-export function EditDialog({ piece, onClose, onSave }: {
+export function EditDialog({ piece, knownTags, onClose, onSave }: {
   piece: Piece
+  knownTags: ReadonlyArray<string>
   onClose: () => void
   onSave: (change: (piece: Piece) => Piece) => void
 }) {
@@ -12,7 +15,7 @@ export function EditDialog({ piece, onClose, onSave }: {
   const count = piece.pdf.pageCount
   const [title, setTitle] = useState(piece.title)
   const [composer, setComposer] = useState(piece.composer)
-  const [tags, setTags] = useState(piece.tags.join(", "))
+  const tags = useTagEditor(piece.tags, knownTags)
   const [first, setFirst] = useState(pageRange(piece).first + 1)
   const [last, setLast] = useState(pageRange(piece).last + 1)
   const [bookmarks, setBookmarks] = useState<Bookmark[]>(() => inOrder(piece.bookmarks))
@@ -46,7 +49,7 @@ export function EditDialog({ piece, onClose, onSave }: {
     onSave((current) => {
       const { pages: _, ...rest } = current
       return {
-        ...rest, title: title.trim(), composer: composer.trim(), tags: parseTags(tags),
+        ...rest, title: title.trim(), composer: composer.trim(), tags: tags.finished(),
         ...(first === 1 && last === count ? {} : { pages: { first: first - 1, last: last - 1 } }),
         // Untouched bookmarks are left as they are now, in case a tablet has added some meanwhile.
         bookmarks: bookmarksChanged.current ? inOrder(bookmarks.map((b) => ({ ...b, title: b.title.trim() }))) : current.bookmarks,
@@ -60,7 +63,8 @@ export function EditDialog({ piece, onClose, onSave }: {
         <h2>Piece details</h2>
         <label>Title<input value={title} autoFocus onFocus={(e) => e.target.select()} onChange={(e) => setTitle(e.target.value)} /></label>
         <label>Composer<input value={composer} onChange={(e) => setComposer(e.target.value)} /></label>
-        <label>Tags, separated by commas<input value={tags} onChange={(e) => setTags(e.target.value)} /></label>
+        <div className="label">Tags</div>
+        <TagField editor={tags} />
         {count > 1 && (
           <div className="row">
             <label>First page<input type="number" min={1} max={count} value={Number.isNaN(first) ? "" : first} onChange={(e) => setFirst(e.target.valueAsNumber)} /></label>

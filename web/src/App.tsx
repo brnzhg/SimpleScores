@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react"
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
 import { currentToken, forgetToken, loadGoogle, signIn } from "./auth"
 import { Drive } from "./drive"
 import { matches, pageRange, type Piece } from "./format"
@@ -8,7 +8,13 @@ import {
 import { countPages } from "./pdf"
 import { EditDialog } from "./EditDialog"
 import { messageOf, needsSignIn, run } from "./runtime"
+import { SyncStatus } from "./SyncStatus"
+import { TagsDialog } from "./TagField"
+import { tagsByUse } from "./tags"
 import { Viewer } from "./Viewer"
+
+/** Drive can only tell a server about changes, not a page, so the page asks. */
+const CHECK_EVERY_MS = 15_000
 
 export function App() {
   const [connected, setConnected] = useState(() => currentToken() !== undefined)
@@ -19,6 +25,9 @@ export function App() {
   const [expired, setExpired] = useState(false)
   const [open, setOpen] = useState<string>()
   const [editing, setEditing] = useState<Piece>()
+  const [tagging, setTagging] = useState<Piece>()
+  const [checkedAt, setCheckedAt] = useState<number>()
+  const [offline, setOffline] = useState(false)
 
   const fail = useCallback((error: unknown) => {
     if (needsSignIn(error)) setExpired(true)
@@ -30,7 +39,11 @@ export function App() {
     const turn = ++newest.current
     const fresh = await run(load())
     // A slow answer mustn't replace a later one.
-    if (turn === newest.current) setLibrary(fresh)
+    if (turn === newest.current) {
+      setLibrary((shown) => (shown?.version === fresh.version ? shown : fresh))
+      setCheckedAt(Date.now())
+      setOffline(false)
+    }
     return fresh
   }, [])
 
@@ -59,13 +72,28 @@ export function App() {
       setEmail(await run(Drive.use((d) => d.email())))
     })
   }, [connected, act])
-  // Pick up what the tablets have done when coming back to this tab.
+  const isBusy = busy !== undefined
+  // Keep up with the tablets while this tab is on screen, and catch up when coming back to it.
   useEffect(() => {
-    if (!connected) return
-    const onVisible = () => { if (document.visibilityState === "visible" && currentToken()) refresh().catch(fail) }
-    document.addEventListener("visibilitychange", onVisible)
-    return () => document.removeEventListener("visibilitychange", onVisible)
-  }, [connected, refresh, fail])
+    if (!connected || isBusy) return
+    let stopped = false
+    let timer: ReturnType<typeof setTimeout>
+    const check = async () => {
+      clearTimeout(timer)
+      if (document.visibilityState !== "visible") return
+      try {
+        await refresh()
+      } catch (error) {
+        if (stopped) return
+        if (needsSignIn(error)) return setExpired(true)
+        setOffline(true)
+      }
+      if (!stopped) timer = setTimeout(check, CHECK_EVERY_MS)
+    }
+    timer = setTimeout(check, CHECK_EVERY_MS)
+    document.addEventListener("visibilitychange", check)
+    return () => { stopped = true; clearTimeout(timer); document.removeEventListener("visibilitychange", check) }
+  }, [connected, isBusy, refresh])
 
   const connect = async () => {
     try {
@@ -118,6 +146,13 @@ export function App() {
     )
   }
 
+  const knownTags = tagsByUse(library?.pieces.map((p) => p.piece).filter((p) => p.deletedAt === undefined) ?? [])
+  const status = (
+    <SyncStatus
+      state={{ kind: expired ? "signedOut" : isBusy ? "checking" : offline ? "offline" : "ok", checkedAt }} disabled={isBusy}
+      onRefresh={expired ? connect : () => act("Refreshing…", async () => {})}
+    />
+  )
   const opened = library?.pieces.find((p) => p.piece.id === open)?.piece
   return (
     <>
@@ -128,11 +163,10 @@ export function App() {
         </div>
       )}
       {library && opened
-        ? <Viewer key={opened.id} library={library} piece={opened} onBack={() => setOpen(undefined)} onError={fail} />
+        ? <Viewer key={opened.id} library={library} piece={opened} status={status} onBack={() => setOpen(undefined)} onError={fail} />
         : (
           <LibraryView
-            library={library} email={email} busy={busy} onOpen={setOpen} onEdit={setEditing} onFiles={addFiles} onDisconnect={disconnect}
-            onRefresh={() => act("Refreshing…", async () => {})}
+            library={library} email={email} busy={busy} status={status} onOpen={setOpen} onEdit={setEditing} onTag={setTagging} onFiles={addFiles} onDisconnect={disconnect}
             onSplit={(piece) => act("Adding…", async () => setEditing(await run(addFromSamePdf(piece))))}
             onTrash={(piece) => act("Moving to trash…", () => run(updatePiece(piece.id, (p) => ({ ...p, deletedAt: Date.now() }))))}
             onRestore={(piece) => act("Restoring…", () => run(updatePiece(piece.id, ({ deletedAt: _, ...p }) => p)))}
@@ -144,11 +178,21 @@ export function App() {
         )}
       {editing && (
         <EditDialog
-          key={editing.id} piece={editing} onClose={() => setEditing(undefined)}
+          key={editing.id} piece={editing} knownTags={knownTags} onClose={() => setEditing(undefined)}
           onSave={(change) => {
             const id = editing.id
             setEditing(undefined)
             void act("Saving…", () => run(updatePiece(id, change)))
+          }}
+        />
+      )}
+      {tagging && (
+        <TagsDialog
+          key={tagging.id} piece={tagging} known={knownTags}
+          onDone={(tags) => {
+            const { id, tags: before } = tagging
+            setTagging(undefined)
+            if (tags.join() !== before.join()) void act("Saving…", () => run(updatePiece(id, (p) => ({ ...p, tags }))))
           }}
         />
       )}
@@ -160,10 +204,11 @@ function LibraryView(props: {
   library: Library | undefined
   email: string | undefined
   busy: string | undefined
+  status: ReactNode
   onOpen: (id: string) => void
   onEdit: (piece: Piece) => void
+  onTag: (piece: Piece) => void
   onFiles: (files: File[]) => void
-  onRefresh: () => void
   onDisconnect: () => void
   onSplit: (piece: Piece) => void
   onTrash: (piece: Piece) => void
@@ -195,7 +240,7 @@ function LibraryView(props: {
   return (
     <div
       className={dragging ? "library dragging" : "library"} onDrop={drop}
-      onDragOver={(e) => { e.preventDefault(); setDragging(true) }}
+      onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDragging(true) } }}
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false) }}
     >
       <header>
@@ -206,7 +251,7 @@ function LibraryView(props: {
           ref={picker} type="file" accept="application/pdf,.pdf" multiple hidden
           onChange={(e) => { const files = [...e.target.files!]; e.target.value = ""; if (files.length) props.onFiles(files) }}
         />
-        <button disabled={!!busy} onClick={props.onRefresh}>Refresh</button>
+        {props.status}
         <button aria-pressed={showTrash} onClick={() => setShowTrash(!showTrash)}>Trash{trashed.length > 0 && ` (${trashed.length})`}</button>
         <button onClick={props.onDisconnect} title={props.email}>Sign out</button>
       </header>
@@ -236,7 +281,11 @@ function LibraryView(props: {
             <div className="about">
               <strong>{piece.title}</strong>
               {piece.composer && <span>{piece.composer}</span>}
-              {piece.tags.length > 0 && <span className="quiet">{piece.tags.join(" · ")}</span>}
+              {showTrash ? <span className="quiet">{piece.tags.join(" · ")}</span> : (
+                <button className="editTags" disabled={!!busy} onClick={() => props.onTag(piece)} aria-label={`Edit tags for ${piece.title}`} title="Edit tags">
+                  {piece.tags.length > 0 ? piece.tags.map((tag) => <span key={tag}>{tag}</span>) : "+ Add tags"}
+                </button>
+              )}
             </div>
             <div className="actions">
               {showTrash ? (

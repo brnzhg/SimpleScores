@@ -14,6 +14,8 @@ export interface Library {
   markings: ReadonlyMap<string, Entry[]>
   /** Files that are damaged or need a newer version of the app. They are never written to. */
   unreadable: number
+  /** Differs whenever anything in Drive does. */
+  version: string
 }
 
 export class LibraryError extends Schema.TaggedError<LibraryError>()("LibraryError", { message: Schema.String }) {}
@@ -53,7 +55,8 @@ export const load = Effect.fn("load")(function*() {
   const markings = new Map<string, Entry[]>()
   const pieceEntries = new Map<string, Entry>()
   const seen = new Set<string>()
-  for (const entry of yield* drive.list()) {
+  const entries = yield* drive.list()
+  for (const entry of entries) {
     const path = parsePath(entry.path)
     // If two devices made the same file, everyone uses the older.
     if (!path || seen.has(entry.path)) continue
@@ -70,6 +73,8 @@ export const load = Effect.fn("load")(function*() {
   const pieces = parsed.filter((p) => p !== undefined)
   return {
     pieces: pieces.filter((p) => !p.piece.purged), pdfs, markings, unreadable: parsed.length - pieces.length,
+    // Drive makes a PDF's thumbnail a little after it arrives, at an address that keeps changing.
+    version: entries.map((e) => `${e.id} ${e.md5} ${e.thumbnail !== undefined}`).join(),
   } satisfies Library
 })
 

@@ -161,7 +161,7 @@ class SyncManager(private val app: App) {
         } catch (e: Exception) {
             Log.w(TAG, "Sync failed", e)
             val (problem, message) = when (e) {
-                is SignInNeeded -> SyncProblem.SignIn to "Sign in again to keep syncing"
+                is SignInNeeded -> SyncProblem.SignIn to "Sign in again to keep syncing."
                 is java.net.UnknownHostException, is java.net.ConnectException, is java.net.SocketTimeoutException ->
                     SyncProblem.Offline to "Offline. Changes will sync when you're back online."
                 else -> SyncProblem.Failed to "Sync didn't finish, and will be tried again. (${e.message?.take(160)})"
@@ -189,7 +189,7 @@ class SyncManager(private val app: App) {
     private companion object {
         const val TAG = "Sync"
         const val CHANGE_DELAY_MS = 4_000L
-        const val POLL_MS = 120_000L
+        const val POLL_MS = 60_000L
         /** Only files this app made or was given, not the rest of the person's Drive. */
         val request: AuthorizationRequest =
             AuthorizationRequest.builder().setRequestedScopes(listOf(Scope("https://www.googleapis.com/auth/drive.file"))).build()

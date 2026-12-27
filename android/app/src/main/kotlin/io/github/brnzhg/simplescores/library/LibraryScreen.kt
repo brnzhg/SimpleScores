@@ -33,12 +33,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.brnzhg.simplescores.App
-import io.github.brnzhg.simplescores.sync.SyncProblem
-import io.github.brnzhg.simplescores.data.Library
 import io.github.brnzhg.simplescores.data.PageRange
 import io.github.brnzhg.simplescores.data.Piece
+import io.github.brnzhg.simplescores.data.tagsByUse
 import io.github.brnzhg.simplescores.ui.AboveKeyboard
 import io.github.brnzhg.simplescores.ui.ConfirmDialog
+import io.github.brnzhg.simplescores.ui.SyncButton
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -57,11 +57,12 @@ fun LibraryScreen(app: App, vm: LibraryViewModel, onOpen: (Piece) -> Unit, onTra
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
                         vm.query, { vm.query = it }, Modifier.weight(1f).padding(vertical = 8.dp),
-                        placeholder = { Text("Search titles, composers and tags") }, singleLine = true,
+                        placeholder = { Text("Search titles, composers and tags", maxLines = 1, overflow = TextOverflow.Ellipsis) }, singleLine = true,
                         leadingIcon = { Icon(Icons.Default.Search, null) },
                         trailingIcon = { if (vm.query.isNotEmpty()) IconButton({ vm.query = "" }) { Icon(Icons.Default.Close, "Clear search") } },
                         shape = MaterialTheme.shapes.extraLarge,
                     )
+                    SyncButton(app.sync, onSettings)
                     Menu("More") { item ->
                         item("Trash", onTrash)
                         item("Settings", onSettings)
@@ -71,11 +72,6 @@ fun LibraryScreen(app: App, vm: LibraryViewModel, onOpen: (Piece) -> Unit, onTra
                     items(state.tags) { FilterChip(it in vm.selectedTags, { vm.toggleTag(it) }, { Text(it) }) }
                 }
                 if (vm.importing) LinearProgressIndicator(Modifier.fillMaxWidth())
-                val sync by app.sync.status.collectAsStateWithLifecycle()
-                if (sync.enabled && sync.problem == SyncProblem.SignIn) Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Google Drive needs you to sign in again to keep syncing.", Modifier.weight(1f))
-                    TextButton(onSettings) { Text("Fix in settings") }
-                }
             }
         },
         floatingActionButton = {
@@ -100,7 +96,8 @@ fun LibraryScreen(app: App, vm: LibraryViewModel, onOpen: (Piece) -> Unit, onTra
             snackbar.showSnackbar("${state.unreadableFiles} pieces couldn't be read. They may need a newer version of the app.")
         }
     }
-    vm.editing?.let { piece -> EditDialog(piece, { vm.editing = null }) { vm.save(it) } }
+    vm.editing?.let { piece -> EditDialog(piece, tagsByUse(state.active), { vm.editing = null }) { vm.save(it) } }
+    vm.tagging?.let { piece -> TagsDialog(piece, tagsByUse(state.active), { vm.setTags(piece, it) }) { vm.tagging = null } }
 }
 
 @Composable
@@ -117,6 +114,7 @@ private fun PieceCard(app: App, vm: LibraryViewModel, piece: Piece, onOpen: (Pie
                 )
             }
             Menu("Options for ${piece.title}") { item ->
+                item("Edit tags") { vm.tagging = piece }
                 item("Edit details") { vm.editing = piece }
                 item("Add another piece from this PDF") { vm.splitOff(piece) }
                 item("Move to trash") { vm.trash(piece) }
@@ -155,10 +153,10 @@ private fun Message(padding: PaddingValues, title: String, text: String) {
 }
 
 @Composable
-private fun EditDialog(piece: Piece, onClose: () -> Unit, onSave: (Piece) -> Unit) {
+private fun EditDialog(piece: Piece, knownTags: List<String>, onClose: () -> Unit, onSave: (Piece) -> Unit) {
     var title by remember(piece.id) { mutableStateOf(piece.title) }
     var composer by remember(piece.id) { mutableStateOf(piece.composer) }
-    var tags by remember(piece.id) { mutableStateOf(piece.tags.joinToString(", ")) }
+    val tags = remember(piece.id) { TagEditor(piece.tags, knownTags) }
     var first by remember(piece.id) { mutableStateOf((piece.range.first + 1).toString()) }
     var last by remember(piece.id) { mutableStateOf((piece.range.last + 1).toString()) }
     val count = piece.pdf.pageCount
@@ -176,7 +174,6 @@ private fun EditDialog(piece: Piece, onClose: () -> Unit, onSave: (Piece) -> Uni
                 val words = KeyboardOptions(capitalization = KeyboardCapitalization.Words)
                 OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), label = { Text("Title") }, singleLine = true, keyboardOptions = words)
                 OutlinedTextField(composer, { composer = it }, Modifier.fillMaxWidth(), label = { Text("Composer") }, singleLine = true, keyboardOptions = words)
-                OutlinedTextField(tags, { tags = it }, Modifier.fillMaxWidth(), label = { Text("Tags, separated by commas") }, singleLine = true)
                 if (count > 1) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val number = KeyboardOptions(keyboardType = KeyboardType.Number)
                     OutlinedTextField(first, { first = it }, Modifier.weight(1f), label = { Text("First page") }, singleLine = true, isError = !validRange, keyboardOptions = number)
@@ -185,13 +182,15 @@ private fun EditDialog(piece: Piece, onClose: () -> Unit, onSave: (Piece) -> Uni
                         supportingText = { Text("The PDF has $count pages") },
                     )
                 }
+                CompactTagField(tags)
             }
         },
         confirmButton = {
             TextButton({
                 onClose()
+                tags.confirm()
                 val range = PageRange(from!! - 1, to!! - 1).takeUnless { it == PageRange(0, count - 1) }
-                onSave(piece.copy(title = title.trim(), composer = composer.trim(), tags = Library.parseTags(tags), pages = range))
+                onSave(piece.copy(title = title.trim(), composer = composer.trim(), tags = tags.tags, pages = range))
             }, enabled = title.isNotBlank() && validRange) { Text("Save") }
         },
         dismissButton = { TextButton(onClose) { Text("Cancel") } },

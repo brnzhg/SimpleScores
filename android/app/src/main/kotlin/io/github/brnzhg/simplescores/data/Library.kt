@@ -151,10 +151,6 @@ class Library(
         fun titleFromFileName(name: String): String =
             name.substringAfterLast('/').replace(Regex("\\.pdf$", RegexOption.IGNORE_CASE), "")
                 .replace('_', ' ').replace(Regex("\\s+"), " ").trim().ifEmpty { "Untitled" }
-
-        /** Splits comma-separated tags, dropping blanks and case-insensitive repeats. */
-        fun parseTags(text: String): List<String> =
-            text.split(',').map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
     }
 }
 
