@@ -150,6 +150,28 @@ try {
   await page.getByRole("button", { name: "Baroque", exact: true }).waitFor()
   assert.deepEqual(piece().tags, ["solo", "recital", "Baroque"])
 
+  // Pinning: only existing tags, saved in one file, shown first
+  await page.getByRole("button", { name: "Choose pinned tags" }).click()
+  const pinBox = dialog.getByLabel("Find a tag to pin")
+  await pinBox.fill("no such tag")
+  await pinBox.press("Enter")
+  assert.deepEqual(await tokens(), [])
+  await pinBox.fill("so")
+  await pinBox.press("Enter")
+  await dialog.getByRole("option", { name: "recital" }).click()
+  await dialog.getByRole("button", { name: "Done" }).click()
+  await page.locator(".tags .pin").nth(2).waitFor()
+  assert.deepEqual(await page.locator(".tags .tag").allTextContents(), ["solo", "recital", "Baroque", "Choose pinned tags"])
+  assert.deepEqual(JSON.parse(live("tags.json")[0].content).pinned, ["solo", "recital"])
+  await page.getByRole("button", { name: "Choose pinned tags" }).click()
+  await dialog.getByRole("button", { name: "Remove recital" }).click()
+  await shot("pins")
+  await page.keyboard.press("Escape")
+  await page.locator(".tags .pin").nth(2).waitFor({ state: "detached" })
+  assert.equal(live("tags.json").length, 1)
+  assert.deepEqual(JSON.parse(live("tags.json")[0].content).pinned, ["solo"])
+  await shot("pinned")
+
   // A change made on a tablet shows up by itself
   byKind("/piece.json")[0].content = Buffer.from(JSON.stringify({ ...piece(), composer: "J. S. Bach", updatedAt: Date.now() }))
   await page.clock.fastForward(16_000)

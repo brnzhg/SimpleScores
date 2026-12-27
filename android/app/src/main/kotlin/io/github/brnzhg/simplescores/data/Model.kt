@@ -64,6 +64,14 @@ data class MarkingSet(
     val pages: Map<Int, List<InkStroke>> = emptyMap(),
 )
 
+/** The tags that come first everywhere, in the order they were put in. One file for the whole library. */
+@Serializable
+data class PinnedTags(
+    val format: Int = FORMAT_VERSION,
+    val pinned: List<String> = emptyList(),
+    val updatedAt: Long,
+)
+
 @Serializable
 enum class InkTool {
     @SerialName("pen") Pen,

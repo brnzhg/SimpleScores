@@ -27,14 +27,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.brnzhg.simplescores.App
+import io.github.brnzhg.simplescores.R
+import io.github.brnzhg.simplescores.data.LibraryState
 import io.github.brnzhg.simplescores.data.PageRange
 import io.github.brnzhg.simplescores.data.Piece
+import io.github.brnzhg.simplescores.data.suggestedTags
 import io.github.brnzhg.simplescores.data.tagsByUse
 import io.github.brnzhg.simplescores.ui.AboveKeyboard
 import io.github.brnzhg.simplescores.ui.ConfirmDialog
@@ -68,9 +72,7 @@ fun LibraryScreen(app: App, vm: LibraryViewModel, onOpen: (Piece) -> Unit, onTra
                         item("Settings", onSettings)
                     }
                 }
-                if (state.tags.isNotEmpty()) LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(state.tags) { FilterChip(it in vm.selectedTags, { vm.toggleTag(it) }, { Text(it) }) }
-                }
+                if (state.tags.isNotEmpty()) TagRow(state, vm)
                 if (vm.importing) LinearProgressIndicator(Modifier.fillMaxWidth())
             }
         },
@@ -96,8 +98,24 @@ fun LibraryScreen(app: App, vm: LibraryViewModel, onOpen: (Piece) -> Unit, onTra
             snackbar.showSnackbar("${state.unreadableFiles} pieces couldn't be read. They may need a newer version of the app.")
         }
     }
-    vm.editing?.let { piece -> EditDialog(piece, tagsByUse(state.active), { vm.editing = null }) { vm.save(it) } }
-    vm.tagging?.let { piece -> TagsDialog(piece, tagsByUse(state.active), { vm.setTags(piece, it) }) { vm.tagging = null } }
+    vm.editing?.let { piece -> EditDialog(piece, state.suggestedTags(), { vm.editing = null }) { vm.save(it) } }
+    vm.tagging?.let { piece -> TagsDialog(piece, state.suggestedTags(), { vm.setTags(piece, it) }) { vm.tagging = null } }
+    if (vm.pinning) PinnedTagsDialog(state.pinned, tagsByUse(state.active), { vm.setPinnedTags(it) }) { vm.pinning = false }
+}
+
+/** Tags to filter by, pinned ones first. */
+@Composable
+private fun TagRow(state: LibraryState, vm: LibraryViewModel) = Row(verticalAlignment = Alignment.CenterVertically) {
+    val pinned = state.pinnedInUse
+    val pin = painterResource(R.drawable.ic_pin)
+    LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        items(pinned) { tag ->
+            FilterChip(tag in vm.selectedTags, { vm.toggleTag(tag) }, { Text(tag) }, leadingIcon = { Icon(pin, "Pinned", Modifier.size(16.dp)) })
+        }
+        if (pinned.isNotEmpty() && pinned.size < state.tags.size) item { VerticalDivider(Modifier.height(24.dp).padding(horizontal = 4.dp)) }
+        items(state.tags - pinned.toSet()) { tag -> FilterChip(tag in vm.selectedTags, { vm.toggleTag(tag) }, { Text(tag) }) }
+    }
+    IconButton({ vm.pinning = true }) { Icon(pin, "Choose pinned tags", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
 }
 
 @Composable

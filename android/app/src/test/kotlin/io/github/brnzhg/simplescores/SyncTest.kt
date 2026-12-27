@@ -142,6 +142,19 @@ class SyncTest {
         assertTrue(drive.paths().any { it.startsWith("pdfs/") })
     }
 
+    @Test fun `pinned tags sync, and the later change wins`() = runBlocking {
+        val a = Tablet("A"); val b = Tablet("B")
+        a.library.setPinnedTags(listOf("Quartet")); a.sync(); b.sync()
+        assertEquals(listOf("Quartet"), b.library.state.value.pinned)
+        a.library.setPinnedTags(listOf("Quartet", "practice"))
+        b.library.setPinnedTags(emptyList())
+        a.sync(); b.sync(); a.sync()
+        assertEquals(emptyList<String>(), a.library.state.value.pinned)
+        val before = drive.writes
+        a.sync(); b.sync()
+        assertEquals(before, drive.writes)
+    }
+
     @Test fun `files deleted by hand in Drive are put back`() = runBlocking {
         val (a, b, piece) = pair()
         drive.files.forEach { it.trashed = true }

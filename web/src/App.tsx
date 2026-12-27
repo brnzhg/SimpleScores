@@ -3,14 +3,14 @@ import { currentToken, forgetToken, loadGoogle, signIn } from "./auth"
 import { Drive } from "./drive"
 import { matches, pageRange, type Piece } from "./format"
 import {
-  addFromSamePdf, addPdf, type Library, load, purgePiece, trashUnusedPdf, updatePiece,
+  addFromSamePdf, addPdf, type Library, load, purgePiece, setPinnedTags, trashUnusedPdf, updatePiece,
 } from "./library"
 import { countPages } from "./pdf"
 import { EditDialog } from "./EditDialog"
 import { messageOf, needsSignIn, run } from "./runtime"
 import { SyncStatus } from "./SyncStatus"
 import { TagsDialog } from "./TagField"
-import { tagsByUse } from "./tags"
+import { pinnedInUse, suggestedTags, tagsByUse } from "./tags"
 import { Viewer } from "./Viewer"
 
 /** Drive can only tell a server about changes, not a page, so the page asks. */
@@ -26,6 +26,7 @@ export function App() {
   const [open, setOpen] = useState<string>()
   const [editing, setEditing] = useState<Piece>()
   const [tagging, setTagging] = useState<Piece>()
+  const [pinning, setPinning] = useState(false)
   const [checkedAt, setCheckedAt] = useState<number>()
   const [offline, setOffline] = useState(false)
 
@@ -146,7 +147,9 @@ export function App() {
     )
   }
 
-  const knownTags = tagsByUse(library?.pieces.map((p) => p.piece).filter((p) => p.deletedAt === undefined) ?? [])
+  const pinned = library?.pinned ?? []
+  const usedTags = tagsByUse(library?.pieces.map((p) => p.piece).filter((p) => p.deletedAt === undefined) ?? [])
+  const knownTags = suggestedTags(pinned, usedTags)
   const status = (
     <SyncStatus
       state={{ kind: expired ? "signedOut" : isBusy ? "checking" : offline ? "offline" : "ok", checkedAt }} disabled={isBusy}
@@ -166,7 +169,7 @@ export function App() {
         ? <Viewer key={opened.id} library={library} piece={opened} status={status} onBack={() => setOpen(undefined)} onError={fail} />
         : (
           <LibraryView
-            library={library} email={email} busy={busy} status={status} onOpen={setOpen} onEdit={setEditing} onTag={setTagging} onFiles={addFiles} onDisconnect={disconnect}
+            library={library} email={email} busy={busy} status={status} onOpen={setOpen} onEdit={setEditing} onTag={setTagging} onPin={() => setPinning(true)} onFiles={addFiles} onDisconnect={disconnect}
             onSplit={(piece) => act("Adding…", async () => setEditing(await run(addFromSamePdf(piece))))}
             onTrash={(piece) => act("Moving to trash…", () => run(updatePiece(piece.id, (p) => ({ ...p, deletedAt: Date.now() }))))}
             onRestore={(piece) => act("Restoring…", () => run(updatePiece(piece.id, ({ deletedAt: _, ...p }) => p)))}
@@ -188,13 +191,22 @@ export function App() {
       )}
       {tagging && (
         <TagsDialog
-          key={tagging.id} piece={tagging} known={knownTags}
+          key={tagging.id} title={`Tags for ${tagging.title}`} initial={tagging.tags} known={knownTags}
           onDone={(tags) => {
             const { id, tags: before } = tagging
             setTagging(undefined)
             if (tags.join() !== before.join()) void act("Saving…", () => run(updatePiece(id, (p) => ({ ...p, tags }))))
           }}
         />
+      )}
+      {pinning && (
+        <TagsDialog
+          title="Pinned tags" label="Find a tag to pin" initial={pinned} known={usedTags} allowNew={false}
+          onDone={(tags) => {
+            setPinning(false)
+            if (tags.join() !== pinned.join()) void act("Saving…", () => run(setPinnedTags(tags)))
+          }}
+        ><p>These come first in your library, and when you tag a piece.</p></TagsDialog>
       )}
     </>
   )
@@ -208,6 +220,7 @@ function LibraryView(props: {
   onOpen: (id: string) => void
   onEdit: (piece: Piece) => void
   onTag: (piece: Piece) => void
+  onPin: () => void
   onFiles: (files: File[]) => void
   onDisconnect: () => void
   onSplit: (piece: Piece) => void
@@ -227,6 +240,13 @@ function LibraryView(props: {
   const active = all.filter((p) => p.deletedAt === undefined)
   const trashed = all.filter((p) => p.deletedAt !== undefined)
   const tags = [...new Set(active.flatMap((p) => p.tags))].toSorted((a, b) => a.localeCompare(b))
+  const pinned = pinnedInUse(library?.pinned ?? [], tags)
+  const tagChip = (tag: string) => (
+    <button
+      key={tag} className="tag" aria-pressed={chosen.has(tag)}
+      onClick={() => setSelected(chosen.has(tag) ? new Set([...chosen].filter((t) => t !== tag)) : new Set([...chosen, tag]))}
+    >{pinned.includes(tag) && <Pin />}{tag}</button>
+  )
   // A tag disappears with its last piece, and mustn't stay selected.
   const chosen = new Set([...selected].filter((t) => tags.includes(t)))
   const shown = (showTrash ? trashed : active).filter((p) => matches(p, query, showTrash ? new Set() : chosen))
@@ -257,12 +277,10 @@ function LibraryView(props: {
       </header>
       {!showTrash && tags.length > 0 && (
         <div className="tags">
-          {tags.map((tag) => (
-            <button
-              key={tag} className="tag" aria-pressed={chosen.has(tag)}
-              onClick={() => setSelected(chosen.has(tag) ? new Set([...chosen].filter((t) => t !== tag)) : new Set([...chosen, tag]))}
-            >{tag}</button>
-          ))}
+          {pinned.map(tagChip)}
+          {pinned.length > 0 && pinned.length < tags.length && <span className="divider" />}
+          {tags.filter((tag) => !pinned.includes(tag)).map(tagChip)}
+          <button className="tag choosePins" disabled={!!busy} onClick={props.onPin}><Pin />Choose pinned tags</button>
         </div>
       )}
       <p role="status" className="status">
@@ -308,6 +326,10 @@ function LibraryView(props: {
     </div>
   )
 }
+
+const Pin = () => (
+  <svg className="pin" viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M16 9V4h1a1 1 0 0 0 0-2H7a1 1 0 0 0 0 2h1v5a3 3 0 0 1-3 3v2h6v7l1 1 1-1v-7h6v-2a3 3 0 0 1-3-3z" /></svg>
+)
 
 function Cover({ library, piece, disabled, onOpen }: { library: Library; piece: Piece; disabled: boolean; onOpen: () => void }) {
   const [broken, setBroken] = useState(false)

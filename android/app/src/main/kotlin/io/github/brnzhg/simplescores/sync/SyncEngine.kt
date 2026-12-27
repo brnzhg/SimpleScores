@@ -6,6 +6,7 @@ import io.github.brnzhg.simplescores.data.Library
 import io.github.brnzhg.simplescores.data.LibraryStore
 import io.github.brnzhg.simplescores.data.MarkingSet
 import io.github.brnzhg.simplescores.data.Piece
+import io.github.brnzhg.simplescores.data.PinnedTags
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -43,6 +44,7 @@ sealed interface SyncPath {
     data class PieceFile(val id: String) : SyncPath
     data class MarkingsFile(val pieceId: String, val id: String) : SyncPath
     data class Pdf(val sha256: String) : SyncPath
+    data object Tags : SyncPath
 
     companion object {
         private const val UUID = "[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
@@ -54,6 +56,7 @@ sealed interface SyncPath {
             piece.matchEntire(path)?.let { PieceFile(it.groupValues[1]) }
                 ?: markings.matchEntire(path)?.let { MarkingsFile(it.groupValues[1], it.groupValues[2]) }
                 ?: pdf.matchEntire(path)?.let { Pdf(it.groupValues[1]) }
+                ?: Tags.takeIf { path == "tags.json" }
     }
 }
 
@@ -61,8 +64,8 @@ sealed interface SyncPath {
  * Brings the library and the cloud into step.
  *
  * [baseFile] remembers each file's hash as of the last sync. A side whose hash still matches hasn't
- * changed, so the other side's version is copied over. When both have changed, pieces go to the later
- * edit, and for markings both versions are kept. A file that is merely missing is put back: only an
+ * changed, so the other side's version is copied over. When both have changed, pieces and pinned tags
+ * go to the later edit, and for markings both versions are kept. A file that is merely missing is put back: only an
  * explicit deletion inside the file counts as one.
  */
 class SyncEngine(
@@ -86,7 +89,9 @@ class SyncEngine(
             val files = remote.list().filter { SyncPath.parse(it.path) != null }.distinctBy { it.path }.associateBy { it.path }
             val local = library.withStore { it.jsonPaths() }
             val json = (local + files.keys).distinct().filter { SyncPath.parse(it).let { p -> p != null && p !is SyncPath.Pdf } }
-            val (pieces, markings) = json.partition { SyncPath.parse(it) is SyncPath.PieceFile }
+            json.filter { SyncPath.parse(it) == SyncPath.Tags }.forEach { syncJson(it, files[it]) }
+            val pieces = json.filter { SyncPath.parse(it) is SyncPath.PieceFile }
+            val markings = json.filter { SyncPath.parse(it) is SyncPath.MarkingsFile }
             val (known, new) = pieces.partition { it in files }
             each(known, FILES_AT_ONCE) { syncJson(it, files[it]) }
             // PDFs go up before the new pieces that need them, but after we've heard which pieces are gone.
@@ -199,6 +204,7 @@ class SyncEngine(
             theirs == null -> null
             ours is Piece && theirs is Piece ->
                 if (ours.purged != theirs.purged) theirs.purged else theirs.updatedAt >= ours.updatedAt
+            ours is PinnedTags && theirs is PinnedTags -> theirs.updatedAt >= ours.updatedAt
             ours is MarkingSet && theirs is MarkingSet -> when {
                 // Strokes beat a deletion.
                 (ours.deletedAt == null) != (theirs.deletedAt == null) -> theirs.deletedAt == null
@@ -235,6 +241,7 @@ class SyncEngine(
                 .takeIf { it.id == p.id && it.format <= FORMAT_VERSION && SyncPath.parse(pdfPath(it.pdf.sha256)) != null }
             is SyncPath.MarkingsFile -> FormatJson.decodeFromString(MarkingSet.serializer(), text)
                 .takeIf { it.id == p.id && it.pieceId == p.pieceId && it.format <= FORMAT_VERSION }
+            SyncPath.Tags -> FormatJson.decodeFromString(PinnedTags.serializer(), text).takeIf { it.format <= FORMAT_VERSION }
             else -> null
         }
     }.getOrNull()
@@ -245,6 +252,7 @@ class SyncEngine(
             val title = library.withStore { s -> s.loadPieces().items.firstOrNull { it.id == document.pieceId }?.title }
             "${title ?: "Score"} - ${document.name}.json"
         }
+        is PinnedTags -> "Pinned tags.json"
         else -> "file.json"
     }
 

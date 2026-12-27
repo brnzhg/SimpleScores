@@ -2,13 +2,15 @@ import { Schema } from "effect"
 import { describe, expect, it } from "vitest"
 import markings from "../../docs/examples/markings.json"
 import piece from "../../docs/examples/piece.json"
-import { inOrder, MarkingSet, matches, parsePath, Piece, titleFromFileName } from "../src/format"
-import { addTags, tagOptions, tagsByUse } from "../src/tags"
+import tags from "../../docs/examples/tags.json"
+import { inOrder, MarkingSet, matches, parsePath, Piece, PinnedTags, titleFromFileName } from "../src/format"
+import { addTags, pinnedInUse, suggestedTags, tagOptions, tagsByUse } from "../src/tags"
 
 describe("format", () => {
   it("reads and writes the shared examples unchanged", () => {
     expect(Schema.encodeSync(Piece)(Schema.decodeUnknownSync(Piece)(piece))).toEqual(piece)
     expect(Schema.encodeSync(MarkingSet)(Schema.decodeUnknownSync(MarkingSet)(markings))).toEqual(markings)
+    expect(Schema.encodeSync(PinnedTags)(Schema.decodeUnknownSync(PinnedTags)(tags))).toEqual(tags)
   })
 
   it("fills in what an older file leaves out", () => {
@@ -44,6 +46,13 @@ describe("format", () => {
     expect(offers("duo")).toEqual(["+duo"])
     const tagged = (...tags: string[]) => ({ ...Schema.decodeUnknownSync(Piece)(piece), tags })
     expect(tagsByUse([tagged("Solo", "bach"), tagged("solo", "Duo"), tagged("solo")])).toEqual(["solo", "bach", "Duo"])
+  })
+
+  it("puts pinned tags first, in their own order", () => {
+    const pinned = ["quartet", "unused", "duo"]
+    expect(pinnedInUse(pinned, ["duo", "Quartet", "solo"])).toEqual(["Quartet", "duo"])
+    expect(suggestedTags(pinned, ["solo", "Quartet", "duo"])).toEqual(["quartet", "unused", "duo", "solo"])
+    expect(tagOptions("new", ["solo"], [], false)).toEqual([])
   })
 
   it("searches bookmarks, and needs every tag", () => {

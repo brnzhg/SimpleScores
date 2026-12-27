@@ -60,15 +60,27 @@ export const MarkingSet = Schema.Struct({
 })
 export type MarkingSet = typeof MarkingSet.Type
 
+/** The tags that come first everywhere. One file for the whole library. */
+export const PinnedTags = Schema.Struct({
+  format: orElse(Schema.Number, FORMAT_VERSION),
+  pinned: orElse(Schema.Array(Schema.String), []),
+  updatedAt: Schema.Number,
+})
+export type PinnedTags = typeof PinnedTags.Type
+
+export const TAGS_PATH = "tags.json"
+
 const UUID = "[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
 
 export type LibraryPath =
   | { kind: "pdf"; sha256: string }
   | { kind: "piece"; id: string }
   | { kind: "markings"; pieceId: string; id: string }
+  | { kind: "tags" }
 
 /** Undefined for anything that isn't ours. */
 export function parsePath(path: string): LibraryPath | undefined {
+  if (path === TAGS_PATH) return { kind: "tags" }
   const pdf = /^pdfs\/([0-9a-f]{64})\.pdf$/.exec(path)
   if (pdf) return { kind: "pdf", sha256: pdf[1]! }
   const piece = new RegExp(`^pieces/(${UUID})/piece\\.json$`).exec(path)

@@ -20,6 +20,8 @@ data class LibraryState(
     val loaded: Boolean = false,
     /** Every known piece, including trashed ones but not purged ones. */
     val all: List<Piece> = emptyList(),
+    /** Includes tags no piece has at the moment. */
+    val pinned: List<String> = emptyList(),
     val unreadableFiles: Int = 0,
     /** Goes up when PDFs arrive from sync, so that missing thumbnails are tried again. */
     val pdfArrivals: Int = 0,
@@ -27,6 +29,8 @@ data class LibraryState(
     val active: List<Piece> get() = all.filter { it.deletedAt == null }.sortedWith(byTitle)
     val trashed: List<Piece> get() = all.filter { it.deletedAt != null }.sortedByDescending { it.deletedAt }
     val tags: List<String> get() = active.flatMap { it.tags }.distinct().sortedWith(String.CASE_INSENSITIVE_ORDER)
+    /** The pinned ones among [tags], in the order they were pinned. */
+    val pinnedInUse: List<String> get() = tags.let { all -> pinned.flatMap { pin -> all.filter { it.equals(pin, ignoreCase = true) } } }
 
     private companion object {
         val byTitle = compareBy(String.CASE_INSENSITIVE_ORDER, Piece::title)
@@ -48,7 +52,8 @@ class Library(
 
     suspend fun load() = serially {
         val loaded = store.loadPieces()
-        _state.value = _state.value.copy(loaded = true, all = loaded.items.filterNot { it.purged }, unreadableFiles = loaded.unreadable.size)
+        val pins = store.loadPinnedTags().items.firstOrNull()?.pinned.orEmpty()
+        _state.value = _state.value.copy(loaded = true, all = loaded.items.filterNot { it.purged }, pinned = pins, unreadableFiles = loaded.unreadable.size)
     }
 
     // Sync
@@ -118,6 +123,14 @@ class Library(
         // An unreadable piece might still need the PDF.
         val unused = _state.value.unreadableFiles == 0 && _state.value.all.none { it.pdf.sha256 == piece.pdf.sha256 }
         if (unused) store.deletePdf(piece.pdf.sha256)
+        _localChanges.tryEmit(Unit)
+    }
+
+    suspend fun setPinnedTags(tags: List<String>) = serially {
+        // Pins from a newer version of the app aren't ours to replace.
+        if (tags == _state.value.pinned || store.loadPinnedTags().unreadable.isNotEmpty()) return@serially
+        store.savePinnedTags(PinnedTags(pinned = tags, updatedAt = now()))
+        _state.value = _state.value.copy(pinned = tags)
         _localChanges.tryEmit(Unit)
     }
 

@@ -14,12 +14,14 @@ import kotlinx.serialization.KSerializer
  *     pdfs/<sha256>.pdf
  *     pieces/<piece id>/piece.json
  *     pieces/<piece id>/markings/<set id>.json
+ *     tags.json
  *
  * Does blocking IO and isn't thread-safe; [Library] takes care of both.
  */
 class LibraryStore(private val root: File) {
     private val pdfs = File(root, "pdfs")
     private val pieces = File(root, "pieces")
+    private val tagsFile = File(root, "tags.json")
 
     data class Loaded<T>(val items: List<T>, val unreadable: List<File>)
 
@@ -38,6 +40,11 @@ class LibraryStore(private val root: File) {
     fun deleteMarkings(pieceId: String) {
         markingsDir(pieceId).deleteRecursively()
     }
+
+    fun loadPinnedTags(): Loaded<PinnedTags> =
+        load(listOf(tagsFile).filter { it.exists() }, PinnedTags.serializer()) { it.format }
+
+    fun savePinnedTags(tags: PinnedTags) = writeAtomically(tagsFile, FormatJson.encodeToString(PinnedTags.serializer(), tags))
 
     fun pdfFile(sha256: String) = File(pdfs, "$sha256.pdf")
 
@@ -71,8 +78,8 @@ class LibraryStore(private val root: File) {
 
     // Used by sync, which copies whole files by path
 
-    /** Paths of every piece and markings file. */
-    fun jsonPaths(): List<String> = pieces.walkTopDown().filter { it.isFile && it.extension == "json" }
+    /** Paths of every file but the PDFs. */
+    fun jsonPaths(): List<String> = (pieces.walkTopDown() + tagsFile).filter { it.isFile && it.extension == "json" }
         .map { it.relativeTo(root).invariantSeparatorsPath }.toList()
 
     fun read(path: String): ByteArray? = File(root, path).takeIf { it.isFile }?.readBytes()

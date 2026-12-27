@@ -19,11 +19,18 @@ export function tagsByUse(pieces: ReadonlyArray<Piece>): string[] {
   })
 }
 
+/** What to suggest when tagging a piece: pinned tags, then the rest by use. */
+export const suggestedTags = (pinned: ReadonlyArray<string>, used: ReadonlyArray<string>) => addTags(pinned, used.join(), [])
+
+/** The pinned ones among `tags`, in the order they were pinned. */
+export const pinnedInUse = (pinned: ReadonlyArray<string>, tags: ReadonlyArray<string>) =>
+  pinned.flatMap((pin) => tags.filter((tag) => same(pin, tag)))
+
 /**
  * What to offer once `text` is typed. Enter takes the first, so tags that start with the text come
  * before making a new one, and tags that merely contain it come after.
  */
-export function tagOptions(text: string, known: ReadonlyArray<string>, chosen: ReadonlyArray<string>): TagOption[] {
+export function tagOptions(text: string, known: ReadonlyArray<string>, chosen: ReadonlyArray<string>, allowNew = true): TagOption[] {
   const typed = tidy(text)
   const lower = typed.toLowerCase()
   const old = (tag: string): TagOption => ({ tag, isNew: false })
@@ -34,7 +41,7 @@ export function tagOptions(text: string, known: ReadonlyArray<string>, chosen: R
   return [
     ...exact.map(old),
     ...free.filter((tag) => starts(tag) && !same(tag, typed)).map(old),
-    ...(exact.length === 0 && !has(chosen, typed) ? [{ tag: typed, isNew: true }] : []),
+    ...(allowNew && exact.length === 0 && !has(chosen, typed) ? [{ tag: typed, isNew: true }] : []),
     ...free.filter((tag) => !starts(tag) && tag.toLowerCase().includes(lower)).map(old),
   ]
 }
@@ -48,14 +55,15 @@ export function addTags(chosen: ReadonlyArray<string>, text: string, known: Read
 export type TagEditor = ReturnType<typeof useTagEditor>
 
 /** The tags being edited, and what is typed in the box. */
-export function useTagEditor(initial: ReadonlyArray<string>, known: ReadonlyArray<string>) {
+export function useTagEditor(initial: ReadonlyArray<string>, known: ReadonlyArray<string>, allowNew = true) {
   const [tags, setTags] = useState<ReadonlyArray<string>>(initial)
   const [text, setText] = useState("")
-  const options = tagOptions(text, known, tags)
+  const options = tagOptions(text, known, tags, allowNew)
   return {
     tags, setTags, text, options,
     /** A comma adds what's before it just as typed. */
     type(value: string) {
+      if (!allowNew) return setText(value)
       const comma = value.lastIndexOf(",")
       if (comma >= 0) setTags(addTags(tags, value.slice(0, comma), known))
       setText(value.slice(comma + 1).trimStart())

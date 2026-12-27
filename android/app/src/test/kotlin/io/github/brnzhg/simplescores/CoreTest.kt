@@ -128,6 +128,14 @@ class CoreTest {
         assertEquals(listOf("solo", "bach", "Duo"), tagsByUse(listOf(piece("Solo", "bach"), piece("solo", "Duo"), piece("solo"))))
     }
 
+    @Test fun `pinned tags come first, in their own order`() {
+        fun piece(vararg tags: String) = Piece(id = "p", title = "", pdf = PdfRef("", 1), tags = tags.toList(), createdAt = 0, updatedAt = 0)
+        val state = LibraryState(all = listOf(piece("solo", "Quartet"), piece("solo", "duo")), pinned = listOf("quartet", "unused", "duo"))
+        assertEquals(listOf("Quartet", "duo"), state.pinnedInUse)
+        assertEquals(listOf("quartet", "unused", "duo", "solo"), state.suggestedTags())
+        assertEquals(emptyList<TagOption>(), tagOptions("new", listOf("solo"), emptyList(), allowNew = false))
+    }
+
     @Test fun `a dragged tag moves once past the middle of another`() {
         val places = mapOf("a" to Rect(0f, 0f, 50f, 40f), "b" to Rect(60f, 0f, 160f, 40f), "c" to Rect(0f, 50f, 50f, 90f))
         fun drop(tag: String, x: Float, y: Float) = dropIndex(listOf("a", "b", "c"), places, tag, Offset(x, y))
@@ -173,6 +181,7 @@ class CoreTest {
         }
         check("piece.json", Piece.serializer())
         check("markings.json", MarkingSet.serializer())
+        check("tags.json", PinnedTags.serializer())
     }
 
     /** So that 8 and 8.0 compare equal, as they do in JSON. */

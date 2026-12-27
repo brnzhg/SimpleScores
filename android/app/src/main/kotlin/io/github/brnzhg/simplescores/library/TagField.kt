@@ -39,13 +39,17 @@ import io.github.brnzhg.simplescores.data.tagOptions
 import io.github.brnzhg.simplescores.ui.AboveKeyboard
 
 /** The tags being edited, and what is typed in the box. [known] is every tag in the library, most used first. */
-class TagEditor(initial: List<String>, private val known: List<String>, private val onChange: (List<String>) -> Unit = {}) {
+class TagEditor(initial: List<String>, private val known: List<String>, private val allowNew: Boolean = true, private val onChange: (List<String>) -> Unit = {}) {
     var tags by mutableStateOf(initial); private set
     var text by mutableStateOf(""); private set
-    val options: List<TagOption> by derivedStateOf { tagOptions(text, known, tags) }
+    val options: List<TagOption> by derivedStateOf { tagOptions(text, known, tags, allowNew) }
 
     /** A comma adds what's before it just as typed. */
     fun type(value: String) {
+        if (!allowNew) {
+            text = value
+            return
+        }
         if (',' in value) set(addTags(tags, value.substringBeforeLast(','), known))
         text = value.substringAfterLast(',').trimStart()
     }
@@ -77,17 +81,32 @@ class TagEditor(initial: List<String>, private val known: List<String>, private 
 /** Changes are saved as they're made. */
 @Composable
 fun TagsDialog(piece: Piece, known: List<String>, onChange: (List<String>) -> Unit, onClose: () -> Unit) {
-    val editor = remember(piece.id) { TagEditor(piece.tags, known, onChange) }
+    val editor = remember(piece.id) { TagEditor(piece.tags, known, onChange = onChange) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
+    TagEditorDialog("Tags for ${piece.title}", "Add a tag", editor, Modifier.focusRequester(focus), onClose)
+}
+
+/** Works like tagging a piece, but choosing among the tags there are. */
+@Composable
+fun PinnedTagsDialog(pinned: List<String>, known: List<String>, onChange: (List<String>) -> Unit, onClose: () -> Unit) {
+    val editor = remember { TagEditor(pinned, known, allowNew = false, onChange) }
+    TagEditorDialog("Pinned tags", "Find a tag to pin", editor, onClose = onClose) {
+        Text("These come first in your library, and when you tag a piece.", Modifier.padding(bottom = 12.dp))
+    }
+}
+
+@Composable
+private fun TagEditorDialog(title: String, label: String, editor: TagEditor, modifier: Modifier = Modifier, onClose: () -> Unit, above: @Composable () -> Unit = {}) {
     AlertDialog(
         onDismissRequest = onClose,
         modifier = Modifier.safeDrawingPadding(),
         properties = AboveKeyboard,
-        title = { Text("Tags for ${piece.title}", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                TagField(editor, Modifier.focusRequester(focus), onEmptyDone = onClose) {
+                above()
+                TagField(editor, label, modifier, onEmptyDone = onClose) {
                     // A fixed height, so that the dialog keeps still while typing.
                     FlowRow(Modifier.fillMaxWidth().height(112.dp).verticalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
                         editor.options.forEachIndexed { i, option -> Option(editor, option, i == 0) }
@@ -101,17 +120,17 @@ fun TagsDialog(piece: Piece, known: List<String>, onChange: (List<String>) -> Un
 
 /** For use among other fields: suggestions stay on one line. */
 @Composable
-fun CompactTagField(editor: TagEditor) = TagField(editor) {
+fun CompactTagField(editor: TagEditor) = TagField(editor, "Add a tag") {
     LazyRow(Modifier.fillMaxWidth().height(48.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         itemsIndexed(editor.options, key = { _, it -> it.tag }) { i, option -> Option(editor, option, i == 0) }
     }
 }
 
 @Composable
-private fun TagField(editor: TagEditor, modifier: Modifier = Modifier, onEmptyDone: (() -> Unit)? = null, options: @Composable () -> Unit) {
+private fun TagField(editor: TagEditor, label: String, modifier: Modifier = Modifier, onEmptyDone: (() -> Unit)? = null, options: @Composable () -> Unit) {
     if (editor.tags.isNotEmpty()) ChosenTags(editor)
     OutlinedTextField(
-        editor.text, editor::type, modifier.fillMaxWidth(), label = { Text("Add a tag") }, singleLine = true,
+        editor.text, editor::type, modifier.fillMaxWidth(), label = { Text(label) }, singleLine = true,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
         // The keyboard stays up, ready for another.
         keyboardActions = KeyboardActions(onDone = {

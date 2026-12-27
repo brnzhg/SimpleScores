@@ -27,6 +27,7 @@ class LibraryViewModel(private val app: App) : ViewModel() {
     var editing by mutableStateOf<Piece?>(null)
     /** The piece whose tags are being edited. */
     var tagging by mutableStateOf<Piece?>(null)
+    var pinning by mutableStateOf(false)
 
     private val _messages = Channel<String>(Channel.BUFFERED)
     val messages = _messages.receiveAsFlow()
@@ -83,6 +84,8 @@ class LibraryViewModel(private val app: App) : ViewModel() {
     }
 
     fun setTags(piece: Piece, tags: List<String>) = app.scope.launch { app.library.update(piece.id) { it.copy(tags = tags) } }
+
+    fun setPinnedTags(tags: List<String>) = app.scope.launch { app.library.setPinnedTags(tags) }
 
     fun splitOff(piece: Piece) = viewModelScope.launch { editing = app.library.addFromSamePdf(piece) }
     fun trash(piece: Piece) = app.scope.launch { app.library.trash(piece.id) }

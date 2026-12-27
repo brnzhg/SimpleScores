@@ -7,6 +7,7 @@ The Android app and the web app share this format, on disk and on Google Drive. 
 pdfs/<sha256>.pdf                       never modified; identical files are stored once
 pieces/<piece id>/piece.json
 pieces/<piece id>/markings/<set id>.json
+tags.json
 ```
 
 There is no index file. Each app builds its list from the `piece.json` files, so two devices adding
@@ -48,6 +49,10 @@ Each file is one named set. A piece can have several, and one is shown at a time
 
 Both x and y are fractions of the page's **width**, measured from the top left of the uncropped page.
 
+## tags.json
+
+One file for the whole library, made when the first tag is pinned: `format`, `pinned` (tags in the order to show them) and `updatedAt`. A tag can stay pinned while no piece has it.
+
 ## In Google Drive
 
 Both apps ask only for the `drive.file` permission, so they see nothing but the files they made.
@@ -62,7 +67,7 @@ Both apps ask only for the `drive.file` permission, so they see nothing but the 
 The tablet keeps a full copy and remembers the MD5 of every file as of the last sync.
 
 - Changed on one side only: copy it across.
-- `piece.json` changed on both sides: the later `updatedAt` wins, except that `purged` always wins.
+- `piece.json` or `tags.json` changed on both sides: the later `updatedAt` wins, except that `purged` always wins.
 - Markings changed on both sides: keep both, ours as a new set named after the device. If one side deleted the set and the other drew on it, the drawing wins.
 - A file that is missing is put back. Only `deletedAt` or `purged` means something was deleted.
 - Files that are damaged, or whose `format` is newer than the app knows, are left alone.

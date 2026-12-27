@@ -2,7 +2,7 @@ import { Effect, Schema } from "effect"
 import { createStore, get, set } from "idb-keyval"
 import { Drive, type Entry } from "./drive"
 import {
-  FORMAT_VERSION, MarkingSet, parsePath, pdfPath, Piece, piecePath, titleFromFileName,
+  FORMAT_VERSION, MarkingSet, parsePath, pdfPath, Piece, piecePath, PinnedTags, TAGS_PATH, titleFromFileName,
 } from "./format"
 
 /** A readable piece, with the Drive file it came from. */
@@ -12,6 +12,8 @@ export interface Library {
   pieces: PieceFile[]
   pdfs: ReadonlyMap<string, Entry>
   markings: ReadonlyMap<string, Entry[]>
+  /** Includes tags no piece has at the moment. */
+  pinned: ReadonlyArray<string>
   /** Files that are damaged or need a newer version of the app. They are never written to. */
   unreadable: number
   /** Differs whenever anything in Drive does. */
@@ -55,6 +57,7 @@ export const load = Effect.fn("load")(function*() {
   const markings = new Map<string, Entry[]>()
   const pieceEntries = new Map<string, Entry>()
   const seen = new Set<string>()
+  let tagsEntry: Entry | undefined
   const entries = yield* drive.list()
   for (const entry of entries) {
     const path = parsePath(entry.path)
@@ -63,6 +66,7 @@ export const load = Effect.fn("load")(function*() {
     seen.add(entry.path)
     if (path.kind === "pdf") pdfs.set(path.sha256, entry)
     else if (path.kind === "piece") pieceEntries.set(path.id, entry)
+    else if (path.kind === "tags") tagsEntry = entry
     else markings.set(path.pieceId, [...(markings.get(path.pieceId) ?? []), entry])
   }
   const parsed = yield* Effect.forEach([...pieceEntries], ([id, entry]) =>
@@ -71,8 +75,9 @@ export const load = Effect.fn("load")(function*() {
       return piece?.id === id ? { piece, entry } : undefined
     })), { concurrency: 8 })
   const pieces = parsed.filter((p) => p !== undefined)
+  const pinned = tagsEntry ? parse(PinnedTags, yield* readJson(tagsEntry))?.pinned ?? [] : []
   return {
-    pieces: pieces.filter((p) => !p.piece.purged), pdfs, markings, unreadable: parsed.length - pieces.length,
+    pieces: pieces.filter((p) => !p.piece.purged), pdfs, markings, pinned, unreadable: parsed.length - pieces.length,
     // Drive makes a PDF's thumbnail a little after it arrives, at an address that keeps changing.
     version: entries.map((e) => `${e.id} ${e.md5} ${e.thumbnail !== undefined}`).join(),
   } satisfies Library
@@ -108,6 +113,18 @@ export const updatePiece = Effect.fn("updatePiece")(function*(id: string, change
   if (!current || current.purged) return yield* new LibraryError({ message: "This piece was changed or deleted on another device." })
   const changed = { ...change(current), updatedAt: Math.max(Date.now(), current.updatedAt + 1) }
   yield* drive.update(entry.id, writePiece(changed, text))
+})
+
+export const setPinnedTags = Effect.fn("setPinnedTags")(function*(pinned: ReadonlyArray<string>) {
+  const drive = yield* Drive
+  const entry = (yield* drive.list()).find((e) => e.path === TAGS_PATH)
+  const text = entry ? yield* readJson(entry) : "{}"
+  const current = entry && parse(PinnedTags, text)
+  if (entry && !current) return yield* new LibraryError({ message: "Pinned tags couldn't be read. They may be from a newer version of the app." })
+  const updatedAt = Math.max(Date.now(), (current?.updatedAt ?? 0) + 1)
+  const content = JSON.stringify({ ...JSON.parse(text), format: FORMAT_VERSION, pinned, updatedAt } satisfies PinnedTags)
+  if (entry) yield* drive.update(entry.id, content)
+  else yield* drive.create(TAGS_PATH, "Pinned tags.json", new Blob([content], { type: "application/json" }))
 })
 
 export const purgePiece = Effect.fn("purgePiece")(function*(id: string) {

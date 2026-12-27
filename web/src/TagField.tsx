@@ -1,9 +1,8 @@
-import { useEffect, useId, useRef, useState } from "react"
-import type { Piece } from "./format"
+import { type ReactNode, useEffect, useId, useRef, useState } from "react"
 import { type TagEditor, useTagEditor } from "./tags"
 
 /** Chosen tags with a box to add more. Enter adds the highlighted suggestion, and tags can be dragged into order. */
-export function TagField({ editor, autoFocus = false }: { editor: TagEditor; autoFocus?: boolean }) {
+export function TagField({ editor, autoFocus = false, label = "Add a tag" }: { editor: TagEditor; autoFocus?: boolean; label?: string }) {
   const { tags, setTags, text, options } = editor
   const [dragged, setDragged] = useState<string>()
   const [highlighted, setHighlighted] = useState(0)
@@ -25,7 +24,7 @@ export function TagField({ editor, autoFocus = false }: { editor: TagEditor; aut
     if (event.key === "Enter" && (text.trim() || current >= 0)) {
       // With nothing typed, Enter is left to the form.
       event.preventDefault()
-      add(options[current]?.tag ?? "")
+      if (options[current]) add(options[current].tag)
     } else if (event.key === "ArrowDown" && options.length > 0) {
       event.preventDefault()
       setHighlighted(Math.min(current + 1, options.length - 1))
@@ -68,7 +67,7 @@ export function TagField({ editor, autoFocus = false }: { editor: TagEditor; aut
           </span>
         ))}
         <input
-          ref={input} value={text} autoFocus={autoFocus} placeholder={tags.length === 0 ? "Type to add a tag" : "Add a tag"} aria-label="Add a tag"
+          ref={input} value={text} autoFocus={autoFocus} placeholder={label} aria-label={label}
           role="combobox" aria-expanded={options.length > 0} aria-controls={list} aria-autocomplete="list" autoComplete="off"
           aria-activedescendant={current >= 0 ? `${list}-${current}` : undefined}
           onChange={(e) => { editor.type(e.target.value); setHighlighted(0) }} onKeyDown={onKeyDown}
@@ -88,15 +87,24 @@ export function TagField({ editor, autoFocus = false }: { editor: TagEditor; aut
 }
 
 /** Closing it, however that's done, keeps the changes. */
-export function TagsDialog({ piece, known, onDone }: { piece: Piece; known: ReadonlyArray<string>; onDone: (tags: ReadonlyArray<string>) => void }) {
+export function TagsDialog({ title, label, initial, known, allowNew = true, onDone, children }: {
+  title: string
+  label?: string
+  initial: ReadonlyArray<string>
+  known: ReadonlyArray<string>
+  allowNew?: boolean
+  onDone: (tags: ReadonlyArray<string>) => void
+  children?: ReactNode
+}) {
   const dialog = useRef<HTMLDialogElement>(null)
-  const editor = useTagEditor(piece.tags, known)
+  const editor = useTagEditor(initial, known, allowNew)
   useEffect(() => { dialog.current!.showModal() }, [])
   return (
-    <dialog ref={dialog} onClose={() => onDone(editor.tags)} aria-label={`Tags for ${piece.title}`}>
+    <dialog ref={dialog} onClose={() => onDone(editor.tags)} aria-label={title}>
       <form onSubmit={(e) => { e.preventDefault(); onDone(editor.finished()) }}>
-        <h2>Tags for {piece.title}</h2>
-        <TagField editor={editor} autoFocus />
+        <h2>{title}</h2>
+        {children}
+        <TagField editor={editor} autoFocus {...(label ? { label } : {})} />
         <div className="buttons"><button className="primary">Done</button></div>
       </form>
     </dialog>
