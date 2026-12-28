@@ -1,5 +1,6 @@
 package io.github.brnzhg.simplescores.reader
 
+import android.graphics.Path
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -7,7 +8,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.ink.strokes.Stroke
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.brnzhg.simplescores.App
@@ -51,7 +51,7 @@ class ReaderViewModel(private val app: App, private val pieceId: String) : ViewM
 
     val images = mutableStateMapOf<PageImage, ImageBitmap>()
     private val boxes = mutableStateMapOf<Int, PdfDocument.PageBoxes>()
-    private val inkCache = HashMap<String, Stroke>()
+    private val outlines = HashMap<String, Path>()
 
     private var document: PdfDocument? = null
     private var renderJob: Job? = null
@@ -184,7 +184,7 @@ class ReaderViewModel(private val app: App, private val pieceId: String) : ViewM
     // Markings
 
     /** Built once per stroke; strokes never change after they are drawn. */
-    fun ink(stroke: InkStroke): Stroke = inkCache.getOrPut(stroke.id) { InkBrushes.toInk(stroke) }
+    fun outline(stroke: InkStroke): Path = outlines.getOrPut(stroke.id) { InkBrushes.outline(stroke) }
 
     override fun onStroke(page: Int, stroke: InkStroke) = change(history.add(page, stroke))
 
@@ -223,7 +223,7 @@ class ReaderViewModel(private val app: App, private val pieceId: String) : ViewM
     private fun show(set: MarkingSet?) {
         currentSetId = set?.id
         history = MarkingsHistory(set?.pages.orEmpty())
-        inkCache.clear()
+        outlines.clear()
         if (piece != null) app.settings.savePlace(pieceId, position.page, currentSetId)
     }
 

@@ -1,7 +1,16 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.kotlin.serialization)
+}
+
+/** The upload key lives outside the repo. Without it, release builds are left unsigned. */
+val signing = Properties().apply {
+    val path = providers.gradleProperty("simplescores.signing").orNull
+        ?: "${System.getProperty("user.home")}/.local/share/simplescores-signing/signing.properties"
+    providers.fileContents(layout.projectDirectory.file(path)).asText.orNull?.let { load(it.reader()) }
 }
 
 android {
@@ -13,7 +22,23 @@ android {
         minSdk = 29
         targetSdk = 37
         versionCode = 1
-        versionName = "0.1"
+        versionName = "1.0"
+    }
+    signingConfigs {
+        if (!signing.isEmpty) create("upload") {
+            storeFile = file(signing.getProperty("storeFile"))
+            storePassword = signing.getProperty("password")
+            keyAlias = signing.getProperty("alias")
+            keyPassword = signing.getProperty("password")
+        }
+    }
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            signingConfig = signingConfigs.findByName("upload")
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -35,7 +60,7 @@ dependencies {
     implementation(libs.icons.core)
     implementation(libs.ink.authoring)
     implementation(libs.ink.brush)
-    implementation(libs.ink.rendering)
+    implementation(libs.ink.geometry)
     implementation(libs.ink.strokes)
     implementation(libs.motion.prediction)
     implementation(libs.serialization.json)

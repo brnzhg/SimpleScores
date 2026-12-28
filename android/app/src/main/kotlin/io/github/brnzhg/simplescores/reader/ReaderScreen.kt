@@ -1,6 +1,7 @@
 package io.github.brnzhg.simplescores.reader
 
 import android.graphics.Matrix
+import android.graphics.Paint
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.Canvas
@@ -37,7 +38,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -103,7 +103,7 @@ fun ReaderScreen(app: App, pieceId: String, onBack: () -> Unit) {
 
 @Composable
 private fun Pages(vm: ReaderViewModel, slots: List<Slot>) {
-    val renderer = remember { CanvasStrokeRenderer.create() }
+    val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG) }
     val matrix = remember { Matrix() }
     Canvas(Modifier.fillMaxSize()) {
         for (slot in slots) {
@@ -121,7 +121,10 @@ private fun Pages(vm: ReaderViewModel, slots: List<Slot>) {
                     native.save()
                     native.clipRect(slot.dest.left, slot.dest.top, slot.dest.right, slot.dest.bottom)
                     native.concat(matrix)
-                    for (stroke in vm.history.pages[slot.page].orEmpty()) renderer.draw(native, vm.ink(stroke), matrix)
+                    for (stroke in vm.history.pages[slot.page].orEmpty()) {
+                        paint.color = InkBrushes.color(stroke.tool, stroke.color)
+                        native.drawPath(vm.outline(stroke), paint)
+                    }
                     native.restore()
                 }
             }

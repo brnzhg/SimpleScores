@@ -10,11 +10,15 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.brnzhg.simplescores.data.Settings
 import io.github.brnzhg.simplescores.data.SettingsStore
 import io.github.brnzhg.simplescores.sync.SyncManager
+
+private const val SITE = "https://brnzhg.github.io/SimpleScores"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -53,6 +57,14 @@ fun SettingsScreen(store: SettingsStore, sync: SyncManager, onBack: () -> Unit) 
                 learning = null
                 store.update { it.copy(nextKeys = Settings.defaultNextKeys, previousKeys = Settings.defaultPreviousKeys) }
             }, Modifier.padding(horizontal = 8.dp)) { Text("Reset pedal") }
+
+            Heading("About")
+            val links = LocalUriHandler.current
+            val context = LocalContext.current
+            val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
+            ListItem(supportingContent = { Text("Version $version") }) { Text("SimpleScores") }
+            ListItem(Modifier.clickable { links.openUri("$SITE/privacy.html") }) { Text("Privacy policy") }
+            ListItem(Modifier.clickable { links.openUri(SITE) }, supportingContent = { Text(SITE.removePrefix("https://")) }) { Text("Web app, for organizing from a computer") }
         }
     }
 }

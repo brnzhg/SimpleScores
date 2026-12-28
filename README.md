@@ -33,6 +33,12 @@ npm run build                           # a static site in web/dist
 npm run test:browser -- some-score.pdf  # drives the build in Chrome, with a stand-in for Drive
 ```
 
+## Releasing
+
+`./gradlew bundleRelease` makes `android/app/build/outputs/bundle/release/app-release.aab` for the Play Store. Raise `versionCode` in `android/app/build.gradle.kts` first, since Play takes each number once. The upload key is read from `~/.local/share/simplescores-signing/signing.properties` (`storeFile`, `password`, `alias`), or from the path in the Gradle property `simplescores.signing`. Without it the bundle is unsigned.
+
+The store listing's text and pictures are in `docs/store`.
+
 ## Google sign-in
 
 Sync needs a Google Cloud project with the Drive API on and two OAuth clients. For the tablet app, one of type Android with the package name and the signing key's SHA-1. For the web app, one of type Web application listing the site's address as an allowed origin; its ID goes in `web/src/auth.ts`. Client IDs are public, and neither app uses a client secret.

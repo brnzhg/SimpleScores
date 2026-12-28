@@ -1,9 +1,11 @@
 package io.github.brnzhg.simplescores.reader
 
 import android.graphics.Color
+import android.graphics.Path
 import androidx.ink.brush.Brush
 import androidx.ink.brush.InputToolType
 import androidx.ink.brush.StockBrushes
+import androidx.ink.geometry.outlinesToPath
 import androidx.ink.strokes.MutableStrokeInputBatch
 import androidx.ink.strokes.Stroke
 import androidx.ink.strokes.StrokeInput
@@ -21,15 +23,21 @@ object InkBrushes {
     private val highlighter = StockBrushes.highlighter(version = StockBrushes.HighlighterVersion.V1)
 
     fun brush(tool: InkTool, color: String, width: Float, unitsPerPage: Float): Brush {
-        val rgb = Color.parseColor(color)
-        return when (tool) {
-            InkTool.Pen -> Brush.createWithColorIntArgb(pen, rgb, width * unitsPerPage, 0.1f)
-            InkTool.Highlighter ->
-                Brush.createWithColorIntArgb(highlighter, rgb and 0xffffff or (0x66 shl 24), width * unitsPerPage, 0.1f)
-        }
+        val family = if (tool == InkTool.Pen) pen else highlighter
+        return Brush.createWithColorIntArgb(family, color(tool, color), width * unitsPerPage, 0.1f)
     }
 
-    fun toInk(stroke: InkStroke): Stroke {
+    /** Highlighters are see-through. */
+    fun color(tool: InkTool, color: String): Int {
+        val rgb = Color.parseColor(color)
+        return if (tool == InkTool.Pen) rgb else rgb and 0xffffff or (0x66 shl 24)
+    }
+
+    /**
+     * A finished stroke's shape, in [UNITS]. We fill this ourselves because Ink 1.0's own renderer leaves
+     * some strokes faded or with stray wedges, depending on the graphics driver.
+     */
+    fun outline(stroke: InkStroke): Path {
         val inputs = MutableStrokeInputBatch()
         for (i in 0 until stroke.pointCount) {
             inputs.add(
@@ -37,7 +45,10 @@ object InkBrushes {
                 StrokeInput.NO_STROKE_UNIT_LENGTH, stroke.pressure(i),
             )
         }
-        return Stroke(brush(stroke.tool, stroke.color, stroke.width, UNITS), inputs)
+        val shape = Stroke(brush(stroke.tool, stroke.color, stroke.width, UNITS), inputs).shape
+        val path = Path()
+        for (group in 0 until shape.getRenderGroupCount()) path.addPath(shape.outlinesToPath(group))
+        return path
     }
 
     /** [finished] was drawn in view pixels on [slot]. */
