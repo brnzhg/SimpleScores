@@ -6,40 +6,47 @@ SimpleScores: Sheet Music
 
 ## Short description (80 at most)
 
-A simple PDF score reader: turn pages by pedal, write with a pen, sync to Drive.
+Clean, modern sheet music: mark up, bookmark, tag, pedal turns and Drive sync.
 
 ## Full description (4,000 at most)
 
-SimpleScores keeps your sheet music on your tablet and stays out of the way while you play.
+SimpleScores is clean and modern sheet music management for your tablet. Bring your PDF scores, and it stays out of the way while you play.
 
-READ
-• Open any PDF score, from your files or shared from another app
-• One page at a time, or two side by side in landscape
-• Half-page turns, so you can see the next line before you need it
-• Crop wide margins to make the music bigger
-• Turn pages with a tap, or with a Bluetooth pedal that works like a keyboard. You can set the pedal's keys yourself.
-
-WRITE
-• Mark fingerings, bowings and reminders with a pen or highlighter
-• Rest your hand on the screen: with a stylus, only the pen draws
+MARK UP YOUR MUSIC
+• Simple controls: four pen colors, two highlighters, three widths and an eraser
+• With a stylus, only the pen draws, so you can rest your hand on the screen
 • Keep several sets of markings for one score, such as one for lessons and one for a concert
 • Your PDFs are never changed
 
-FIND
-• Tag scores by group, concert or anything else, and pin the tags you use most
-• Bookmark movements and exercises, and jump straight to them
-• Search titles, composers, tags and bookmarks
-• Split a book into separate pieces without copying the file
+BOOKMARK PAGES
+• Jump straight to movements and exercises
+• Search finds bookmarks too
 
-SYNC, IF YOU WANT IT
-• Connect Google Drive to back up your library and keep your devices in step
-• Add and organize scores from a computer at brnzhg.github.io/SimpleScores
+TAG YOUR LIBRARY
+• Organize scores by group, concert or anything else
+• Pin the tags you use most
+• Search titles, composers and tags together
+
+TURN PAGES HANDS-FREE
+• Use a Bluetooth pedal that works like a keyboard, and choose which of its keys turn the page
+• Half-page turns show the next line before you need it
+• Or just tap
+
+SYNC AND BACK UP WITH GOOGLE DRIVE
+• Connect once, and your library is backed up and kept the same on all your devices
 • If you mark the same score on two devices, both versions are kept
+• Optional: everything else works without it
 
-PRIVATE
-• No ads and no tracking
-• Your music stays on your devices and in your own Google Drive. SimpleScores can only see its own files there.
-• The code is open source
+MANAGE YOUR MUSIC FROM A COMPUTER
+• Add, tag and bookmark scores in your browser at brnzhg.github.io/SimpleScores
+• They show up on your tablet by themselves
+
+ALSO
+• One page at a time, or two side by side in landscape
+• Crop wide margins to make the music bigger
+• Split a book into separate pieces
+• No ads and no tracking. SimpleScores can only see its own files in your Drive.
+• Open source
 
 SimpleScores is made for tablets and also works on phones.
 
@@ -54,8 +61,8 @@ SimpleScores is made for tablets and also works on phones.
 
 - `icon-512.png`: app icon
 - `feature-graphic.png`: feature graphic
-- `tablet-*.png`: use for both the 7-inch and 10-inch tablet screenshots
-- `phone-*.png`: phone screenshots
+- `tablet-*.png`: the main screenshots, in order. Use them for both the 7-inch and 10-inch tablet screenshots.
+- `phone/`: phone screenshots. The least important, since the app is mostly for tablets. Play shows them only to people browsing on a phone.
 
 The scores shown are public domain editions from the Mutopia Project.
 

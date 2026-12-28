@@ -1,14 +1,31 @@
+![SimpleScores: clean and modern sheet music management](docs/store/feature-graphic.png)
+
 # SimpleScores
 
-A sheet music reader for Android tablets: read, turn pages with a pedal, and write on the score with a pen.
+Clean and modern sheet music management for Android tablets, with a web app for organizing your library from a computer.
+
+- **Mark up your music.** Simple controls: four pen colors, two highlighters, three widths and an eraser.
+- **Bookmark pages.** Jump straight to movements and exercises.
+- **Tag your library.** Organize and search by group, concert or anything else, and pin the tags you use most.
+- **Turn pages hands-free.** Use a Bluetooth pedal, and choose which of its keys turn the page.
+- **Sync and back up with Google Drive.** Connect once, and it happens by itself.
+- **Manage your music from a computer.** Add, tag and bookmark scores in the browser at <https://brnzhg.github.io/SimpleScores/>.
+
+| | |
+|---|---|
+| ![A score with the pen and highlighter controls](docs/store/tablet-1-markup.png) | ![Bookmarks for each movement, beside the score](docs/store/tablet-2-bookmarks.png) |
+| Marking up | Bookmarks |
+| ![Editing a score's tags](docs/store/tablet-3-tags.png) | ![The library in the web app](docs/web-library.png) |
+| Tags | The web app |
+
+There are no ads, no tracking and no server: your library stays on your devices and, if you connect it, in your own Google Drive. See the [privacy policy](https://brnzhg.github.io/SimpleScores/privacy.html).
+
+## In this repo
 
 - `android/`: the tablet app (Kotlin, Compose)
-- `web/`: a small web app for adding and organizing scores from a computer (TypeScript, Effect, React)
+- `web/`: the web app (TypeScript, Effect, React). GitHub Actions tests and publishes it on every push to `main` that changes it.
 - `docs/format.md`: the file format and sync rules both share
-
-Both keep the library in the user's own Google Drive. There is no server.
-
-The web app is at <https://brnzhg.github.io/SimpleScores/>. GitHub Actions tests and publishes it on every push to `main` that changes it.
+- `docs/store/`: the Play Store listing's text and pictures
 
 ## Building
 
@@ -36,8 +53,6 @@ npm run test:browser -- some-score.pdf  # drives the build in Chrome, with a sta
 ## Releasing
 
 `./gradlew bundleRelease` makes `android/app/build/outputs/bundle/release/app-release.aab` for the Play Store. Raise `versionCode` in `android/app/build.gradle.kts` first, since Play takes each number once. The upload key is read from `~/.local/share/simplescores-signing/signing.properties` (`storeFile`, `password`, `alias`), or from the path in the Gradle property `simplescores.signing`. Without it the bundle is unsigned.
-
-The store listing's text and pictures are in `docs/store`.
 
 ## Google sign-in
 
