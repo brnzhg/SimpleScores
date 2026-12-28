@@ -139,11 +139,23 @@ export function App() {
       <main className="welcome">
         <img src="./icon.svg" alt="" width={72} height={72} />
         <h1>SimpleScores</h1>
-        <p>A simple sheet music reader for Android tablets. Read your PDF scores, turn pages with a pedal, and write on them with a pen.</p>
-        <p>On this page you can add and organize that same library from your computer.</p>
+        <p className="tagline">Clean and modern sheet music management</p>
+        <p>SimpleScores is an app for Android tablets. On this page you can add and organize the same library from your computer.</p>
         <button className="primary" onClick={connect}>Connect Google Drive</button>
         {notice && <p role="alert" className="notice">{notice}</p>}
         <p className="quiet">SimpleScores keeps your library in your own Google Drive, so that it's backed up and the same on every device. It can only see its own files there, and your music is never sent to anyone else.</p>
+        <h2>On your tablet</h2>
+        <ul>
+          <li><strong>Mark up your music</strong> with simple pens and highlighters in several colors</li>
+          <li><strong>Bookmark pages</strong> to jump to movements and exercises</li>
+          <li><strong>Tag your library</strong> to organize and search it</li>
+          <li><strong>Turn pages hands-free</strong> with a Bluetooth pedal</li>
+          <li><strong>Sync and back up</strong> with Google Drive by itself</li>
+        </ul>
+        <h2>In your browser</h2>
+        <ul>
+          <li><strong>Manage your music</strong>: add scores, edit their details, tags and bookmarks, and view your markings</li>
+        </ul>
         <footer><a href="./privacy.html">Privacy policy</a><a href="https://github.com/brnzhg/SimpleScores">Source code</a></footer>
       </main>
     )
