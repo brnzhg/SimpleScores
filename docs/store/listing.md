@@ -48,7 +48,7 @@ SimpleScores is made for tablets and also works on phones.
 - Category: Music & Audio
 - Website: https://brnzhg.github.io/SimpleScores/
 - Privacy policy: https://brnzhg.github.io/SimpleScores/privacy.html
-- Contact email: choose one; it is shown publicly
+- Contact email: decided; enter it in Play Console, which shows it publicly
 
 ## Pictures
 
@@ -67,5 +67,5 @@ Read each question as it is asked; these are the facts to answer from.
 - App access: everything works without signing in. Google Drive is optional and uses the person's own Google account.
 - Target audience: 13 and over is simplest. Including younger children brings extra rules.
 - Content rating: a utility with no violence, sexual content, gambling, purchases or communication between users.
-- Data safety: the developer receives no data, and there is no analytics, advertising or crash reporting. If someone connects Google Drive, the app sends their library straight to their own Drive over an encrypted connection, and reads their email address to show which account is connected. Google's guidance is that data the app never collects or accesses needn't be declared when people upload to their own Drive, but it doesn't settle every case. Declaring "Files and docs" and "Email address" as optional, for app functionality and not shared, is the cautious answer.
+- Data safety: the developer receives no data, and there is no analytics, advertising or crash reporting. If someone connects Google Drive, the app sends their library straight to their own Drive over an encrypted connection, and reads their email address to show which account is connected. Declare "Files and docs" and "Email address" as collected, optional, for app functionality, encrypted in transit and not shared. Google's rules don't settle whether syncing to someone's own Drive counts, so this is the cautious answer.
 - Account deletion: the app has no accounts of its own.
