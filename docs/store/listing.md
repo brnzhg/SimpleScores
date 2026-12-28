@@ -29,7 +29,7 @@ TAG YOUR LIBRARY
 
 TURN PAGES HANDS-FREE
 • Use a Bluetooth pedal that works like a keyboard, and choose which of its keys turn the page
-• Half-page turns show the next line before you need it
+• Turn on half-page turns to see the next line before you need it
 • Or just tap
 
 SYNC AND BACK UP WITH GOOGLE DRIVE

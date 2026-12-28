@@ -11,12 +11,11 @@ Clean and modern sheet music management for Android tablets, with a web app for 
 - **Sync and back up with Google Drive.** Connect once, and it happens by itself.
 - **Manage your music from a computer.** Add, tag and bookmark scores in the browser at <https://brnzhg.github.io/SimpleScores/>.
 
-| | |
+| Marking up | Bookmarks |
 |---|---|
 | ![A score with the pen and highlighter controls](docs/store/tablet-1-markup.png) | ![Bookmarks for each movement, beside the score](docs/store/tablet-2-bookmarks.png) |
-| Marking up | Bookmarks |
+| **Tags** | **The web app** |
 | ![Editing a score's tags](docs/store/tablet-3-tags.png) | ![The library in the web app](docs/web-library.png) |
-| Tags | The web app |
 
 There are no ads, no tracking and no server: your library stays on your devices and, if you connect it, in your own Google Drive. See the [privacy policy](https://brnzhg.github.io/SimpleScores/privacy.html).
 
