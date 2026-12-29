@@ -152,6 +152,7 @@ export function App() {
           <li><strong>Turn pages hands-free</strong> with a Bluetooth pedal</li>
           <li><strong>Sync and back up</strong> with Google Drive by itself</li>
         </ul>
+        <p className="testing">The tablet app is in testing for now. If you've been invited, <a href="https://play.google.com/apps/testing/io.github.brnzhg.simplescores">get it on Google Play</a>, using the Google account you were invited with.</p>
         <h2>In your browser</h2>
         <ul>
           <li><strong>Manage your music</strong>: add scores, edit their details, tags and bookmarks, and view your markings</li>

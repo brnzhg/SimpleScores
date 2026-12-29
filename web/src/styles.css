@@ -33,6 +33,7 @@ h1, h2 { line-height: 1.2; }
 .welcome h2 { margin: 32px 0 8px; font-size: 1.1em; text-align: left; }
 .welcome ul { margin: 0; padding-left: 20px; text-align: left; }
 .welcome li { margin: 6px 0; }
+.welcome .testing { margin: 14px 0 0; text-align: left; }
 .notice { background: light-dark(#fff1d6, #41341a); border-radius: 8px; padding: 10px 14px; }
 .notice.bar { display: flex; gap: 16px; align-items: center; justify-content: space-between; border-radius: 0; }
 
