@@ -107,16 +107,20 @@ fun LibraryScreen(app: App, vm: LibraryViewModel, onOpen: (Piece) -> Unit, onTra
 @Composable
 private fun TagRow(state: LibraryState, vm: LibraryViewModel) = Row(verticalAlignment = Alignment.CenterVertically) {
     val pinned = state.pinnedInUse
-    val pin = painterResource(R.drawable.ic_pin)
     LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         items(pinned) { tag ->
-            FilterChip(tag in vm.selectedTags, { vm.toggleTag(tag) }, { Text(tag) }, leadingIcon = { Icon(pin, "Pinned", Modifier.size(16.dp)) })
+            FilterChip(tag in vm.selectedTags, { vm.toggleTag(tag) }, { Text(tag) }, leadingIcon = { PinIcon("Pinned", Modifier.size(16.dp)) })
         }
         if (pinned.isNotEmpty() && pinned.size < state.tags.size) item { VerticalDivider(Modifier.height(24.dp).padding(horizontal = 4.dp)) }
         items(state.tags - pinned.toSet()) { tag -> FilterChip(tag in vm.selectedTags, { vm.toggleTag(tag) }, { Text(tag) }) }
     }
-    IconButton({ vm.pinning = true }) { Icon(pin, "Choose pinned tags", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+    IconButton({ vm.pinning = true }) { PinIcon("Choose pinned tags", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
 }
+
+/** Each has its own painter: one shared between sizes keeps a single cached image, so some pins come out too big. */
+@Composable
+private fun PinIcon(description: String, modifier: Modifier = Modifier, tint: Color = LocalContentColor.current) =
+    Icon(painterResource(R.drawable.ic_pin), description, modifier, tint)
 
 @Composable
 private fun PieceCard(app: App, vm: LibraryViewModel, piece: Piece, onOpen: (Piece) -> Unit) {
